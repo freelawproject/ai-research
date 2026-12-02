@@ -87,5 +87,52 @@
    "output_tokens": 186,
    "dollars_per_1000": 0.53
   }
+ },
+ "luna_production_v7_4000_test": {
+  "all": {
+   "n": 1000,
+   "full_match": 0.956,
+   "full_strict": 0.865,
+   "full_char_ngram": 0.99,
+   "short_match": 0.922,
+   "short_strict": 0.908,
+   "short_char_ngram": 0.977,
+   "short_returned": 0.985
+  },
+  "answerable": {
+   "n": 897,
+   "full_match": 0.974,
+   "full_strict": 0.891,
+   "full_char_ngram": 0.996,
+   "short_match": 0.926,
+   "short_strict": 0.913,
+   "short_char_ngram": 0.981,
+   "short_returned": 1.0
+  },
+  "beyond_2k": {
+   "n": 89,
+   "full_match": 0.764,
+   "full_strict": 0.584,
+   "full_char_ngram": 0.926,
+   "short_match": 0.865,
+   "short_strict": 0.843,
+   "short_char_ngram": 0.928,
+   "short_returned": 0.989
+  },
+  "no_case_name": {
+   "n": 14,
+   "full_match": 1.0,
+   "full_strict": 1.0,
+   "full_char_ngram": 1.0,
+   "short_match": 1.0,
+   "short_strict": 1.0,
+   "short_char_ngram": 1.0,
+   "short_returned": 0.0
+  },
+  "cost": {
+   "input_tokens": 4171,
+   "output_tokens": 162,
+   "dollars_per_1000": 0.5
+  }
  }
 }

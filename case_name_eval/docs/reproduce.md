@@ -272,10 +272,10 @@ gold record.
 ```bash
 cd prod_replay
 uv run --no-project --with boto3 --with openai python run_candidates.py \
-    --model luna --chars 4000 --prompt guidelines_v2 --split test --limit 1000 --workers 8
+    --model luna --chars 4000 --prompt production_v7 --split test --limit 1000 --workers 8
 cd ../scoring
-python3 score.py --predictions ../data/candidates/luna_guidelines_v2_4000_test.jsonl \
-    --name luna_guidelines_v2_4000_test --split test
-python3 compare_models.py --split test --names production luna_guidelines_v2_4000_test
-python3 by_opinion.py --name luna_guidelines_v2_4000_test --split test --chars 4000
+python3 score.py --predictions ../data/candidates/luna_production_v7_4000_test.jsonl \
+    --name luna_production_v7_4000_test --split test
+python3 compare_models.py --split test --names production luna_production_v7_4000_test
+python3 by_opinion.py --name luna_production_v7_4000_test --split test --chars 4000
 ```

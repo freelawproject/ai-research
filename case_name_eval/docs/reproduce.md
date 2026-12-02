@@ -263,3 +263,17 @@ python3 average_runs.py --label v2 --names luna_guidelines_v2_4000 \
 The model has no fixed temperature, so compare two prompts on the average of
 repeated runs. Examples added to a prompt are invented, never copied from a
 gold record.
+
+**Test split.** Add `--split test` to the runner; the answers go to
+`luna_<prompt>_4000_test.jsonl`. Nothing is tuned on this split.
+
+```bash
+cd prod_replay
+uv run --no-project --with boto3 --with openai python run_candidates.py \
+    --model luna --chars 4000 --prompt guidelines_v2 --split test --limit 1000 --workers 8
+cd ../scoring
+python3 score.py --predictions ../data/candidates/luna_guidelines_v2_4000_test.jsonl \
+    --name luna_guidelines_v2_4000_test --split test
+python3 compare_models.py --split test --names production luna_guidelines_v2_4000_test
+python3 by_opinion.py --name luna_guidelines_v2_4000_test --split test --chars 4000
+```

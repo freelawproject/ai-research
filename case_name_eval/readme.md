@@ -20,7 +20,9 @@ records corrected and the instructions tuned on 2026-12-01 and 2026-12-02.
 ## Bottom line
 
 **The gold set is complete, production scores near zero on short names, and one
-low-cost model already beats production on both names.**
+low-cost model beats production on both names on the held-out test split.**
+
+- **Test result:** GPT-6 Luna with the tuned instructions matches 94% of full captions and 91% of short names on the 1,000 test records. Production matches 73% and 7%. See "Test result".
 
 - **Gold set:** 2,000 records with both names, split into 1,000 validation and 1,000 test. It is stored on S3; see "Where the data is".
 - **Full caption:** production matches gold on an estimated 91% of imported opinions.
@@ -29,7 +31,7 @@ low-cost model already beats production on both names.**
 - **Best replacement so far:** GPT-6 Luna with the guideline instructions, the checks and 4,000 characters of text. On validation it matches 96% of full captions and 92% to 93% of short names, against 74% and 5% for production, at about $0.53 per 1,000 opinions. See "Replacement models" and "Tuning the instructions".
 - **Three changes carry the gain:** the guideline instructions (short names 58% → 89%), the checks (89% → 92.5%), and reading 4,000 characters in place of 2,000 (captions that run past 2,000 characters 10% → 70% or more).
 - **Shortening the instructions lowers quality.** Two shorter versions both scored lower on short names.
-- **Use:** tune and compare replacement models on the validation split. Report final numbers on the test split. No replacement model has been run on the test split.
+- **Use:** tune and compare replacement models on the validation split. Report final numbers on the test split. One replacement run has been made on the test split, with nothing tuned on it.
 
 ## Where the data is
 
@@ -271,10 +273,19 @@ a time.
 | **Match** | The predicted name equals the gold name, ignoring capitalization, spacing and punctuation. An empty gold name is matched by an empty prediction. |
 | **Strict match** | The predicted name equals the gold name character for character, after collapsing spaces. |
 | **Word overlap** | The share of words the two names have in common, from 0 to 1. It gives part credit to a name that is nearly right. |
+| **Character n-gram similarity** | How close the predicted text is to the gold text, from 0 to 1. Both names are cut into overlapping three-character pieces, and the score is the share of pieces they have in common (F1). It sees the order of the words, and a word that is one letter off loses little. |
 | **Returned** | The prediction is not empty. |
 
-Higher is better for all four. Match is the headline metric. Strict match adds
-capitalization and punctuation on top of it.
+Higher is better for all five. Match is the headline metric. Strict match adds
+capitalization and punctuation on top of it. The two partial-credit metrics
+say how far a wrong name is from the right one:
+
+| Predicted, against gold `Smith v. Jones` | Match | Word overlap | Character n-gram similarity |
+|---|---:|---:|---:|
+| `Smith v. Jones, Inc.` | 0 | 0.86 | 0.85 |
+| `Smith v. Jonse` (one letter off) | 0 | 0.67 | 0.82 |
+| `Jones v. Smith` (sides swapped) | 0 | 1.00 | 0.64 |
+| *(empty)* | 0 | 0.00 | 0.00 |
 
 ## Production against gold
 
@@ -536,7 +547,7 @@ not re-checked by a person. After the corrections, 161 records are missed.
 
 ### What has not been done
 
-- **No replacement model has been run on the test split.**
+- **One run was made on the test split:** GPT-6 Luna with the guidelines and the checks; see "Test result". The other models and prompts were run on validation only.
 - **Luna with the guideline instructions was run at 4,000 characters only.**
 - **One sample was run on a third low-cost model** (Ministral 3 14B), which is too few to score.
 - **Prices come from third-party pages**, and the Opus price is the one listed for the next Opus version.
@@ -618,6 +629,107 @@ for a suit on behalf of a minor, "In re … Litigation" cut short, a title kept
 before a surname, "Estate of" dropped, a place kept after a county. No single
 one covers more than about 7 records.
 
+## Test result
+
+**On the held-out test split, GPT-6 Luna with the tuned instructions gets both
+names right on 88 of 100 records. Production gets both right on none.**
+
+The run uses the working prompt (guideline instructions plus the checks), the
+first 4,000 characters, and a reply format that requires both names. Nothing
+was tuned on the test split, and this is the only replacement run made on it.
+It is one run: on validation, repeated runs of this prompt moved by about 0.5
+points on the full caption and 1.5 on the short name.
+
+### Luna against production
+
+Test split, 1,000 records. Production is the names stored on the clusters,
+from `gpt-4o-mini` reading 2,000 characters.
+
+| Metric | Production | GPT-6 Luna, tuned | What it means |
+|---|---:|---:|---|
+| Full caption: match | 0.729 | 0.943 | 94 of 100 captions right, up from 73 |
+| Full caption: strict match | 0.648 | 0.857 | 86 of 100 are right to the character |
+| Full caption: character n-gram similarity | 0.855 | 0.989 | Luna's captions are almost the gold text on average, wrong ones included |
+| Short name: match | 0.068 | 0.913 | 91 of 100 short names right, up from 7 |
+| Short name: character n-gram similarity | 0.111 | 0.974 | Production's short names are mostly empty; Luna's wrong ones are near misses |
+| Short name: returned | 0.144 | 0.986 | Luna leaves the short name empty only when the document has no case name |
+| Both names match | 0.000 | 0.876 | |
+
+**How wrong the wrong names are.** Among the names that do not match gold,
+the similarity shows whether the name is a near miss or a different name.
+
+| Names that do not match | Count | Average similarity | Near miss (0.9 or more) | Far off (under 0.5) |
+|---|---:|---:|---:|---:|
+| Production, full caption | 271 | 0.46 | 60 | 129 |
+| Luna, full caption | 57 | 0.81 | 32 | 7 |
+| Production, short name | 932 | 0.05 | 13 | 886 |
+| Luna, short name | 87 | 0.70 | 19 | 18 |
+
+Record by record:
+
+| Field | Luna right, production wrong | Production right, Luna wrong | Both wrong |
+|---|---:|---:|---:|
+| Full caption | 234 | 20 | 37 |
+| Short name | 849 | 4 | 83 |
+
+**Estimated for all imported opinions.** Weighting each stratum by its pool
+size, as in "Production against gold":
+
+| Metric | Production | GPT-6 Luna, tuned |
+|---|---:|---:|
+| Full caption: match | 0.91 | 0.97 |
+| Short name: match | 0.005 | 0.92 |
+
+### By segment, stratum and class
+
+| Segment | Records | Production: full caption | Luna: full caption | Luna: short name | What it means |
+|---|---:|---:|---:|---:|---|
+| Answerable | 897 | 0.795 | 0.961 | 0.918 | The caption fits in 2,000 characters; the gain is the model and its instructions |
+| Beyond the model input | 89 | 0.045 | 0.753 | 0.854 | The gain is the 4,000 characters |
+| No case name | 14 | 0.857 | 1.000 | 1.000 | Luna leaves both names empty every time |
+
+| Stratum | Records | Production: full caption | Luna: full caption | Luna: short name |
+|---|---:|---:|---:|---:|
+| `general` | 325 | 0.929 | 0.975 | 0.920 |
+| `social_security` | 150 | 0.960 | 1.000 | 0.953 |
+| `in_re_or_consolidated` | 125 | 0.848 | 0.920 | 0.872 |
+| `long_caption` | 125 | 0.664 | 0.872 | 0.920 |
+| `bankruptcy` | 150 | 0.547 | 0.933 | 0.900 |
+| `name_unchanged` | 125 | 0.096 | 0.896 | 0.896 |
+
+| Class | Records | Production: full caption | Luna: full caption | Luna: short name |
+|---|---:|---:|---:|---:|
+| Opinion | 869 | 0.771 | 0.955 | 0.914 |
+| Not opinion | 131 | 0.450 | 0.863 | 0.908 |
+
+- **Luna is ahead in every stratum and both classes.**
+- **Bankruptcy gains the most among real model errors.** Of 68 test captions that hold a lawsuit inside a bankruptcy, production has 8 full captions right and Luna has 60.
+- **The `name_unchanged` rows show what production never wrote.** Luna fills them at the same rate as the rest.
+- **Non-opinions are Luna's weakest group** on the full caption (0.863), as on validation: the caption is harder to find in letters, transfer orders and short orders.
+
+### Test against validation
+
+| Split | Full caption match | Short name match | Both names right |
+|---|---:|---:|---:|
+| Validation, average of three runs | 0.958 | 0.925 | 0.893 |
+| Test, one run | 0.943 | 0.913 | 0.876 |
+
+The test scores are 1.2 to 1.7 points lower. Three things point that way, and
+the run cannot separate them:
+
+- **The checks were tuned on validation.** Some of their gain is fitted to those records.
+- **The gold was corrected on validation only.** Fifteen validation records were fixed after a model exposed them; the test gold has had no such pass, so a correct answer can still be scored wrong there.
+- **The test split is slightly harder.** It has 89 captions beyond 2,000 characters against 67, and 131 non-opinions against 115.
+
+### Cost and speed
+
+- **Cost:** $0.53 per 1,000 opinions at list price, from 4,353 input and 186 output tokens per record. Production is estimated at about $0.37.
+- **Speed:** the median reply takes 1.3 seconds; 19 in 20 arrive within 5.3 seconds.
+- **Errors:** all 1,000 requests returned a usable answer.
+
+Files: `results/luna_guidelines_v2_4000_test.json`, `results/comparison_test.json`
+and `results/luna_guidelines_v2_4000_test_by_opinion.json`.
+
 ## Extraction-model trial
 
 **An extraction model does not work for this task.** Clairic, a "System One"
@@ -671,13 +783,14 @@ Requests and replies are in `extraction_model/` on S3.
 - **The opinion class is a model vote.** A reviewer read 27 of the 2,000 records for it. A mistake shared by the models would be counted as correct.
 - **Gold corrections followed one model's misses.** The 15 corrected records were found by reading the best Luna run's errors, so that run gained most from them (13 records). Errors that no model exposed are still in the gold.
 - **The checks were tuned on the validation split.** The validation scores of the tuned prompt are therefore somewhat optimistic; the test split gives the clean number.
+- **The test result is one run of one model.** A second run would differ by about a point, and the test gold has not had the correction pass the validation gold had.
 - **The error patterns are a model's reading.** A person checked the 17 flagged gold values, not the pattern counts.
 - **Third-party models built part of the gold.** A replacement model from the same family as a gold source needs this stated beside its score.
 
 ## Conclusion
 
 - **Full captions are close to production quality already.** A replacement model has to beat 0.78 match on answerable records and 0.91 across the pool.
-- **A low-cost replacement exists.** GPT-6 Luna with the guideline instructions, the checks and 4,000 characters matches 96% of full captions and 92% to 93% of short names on validation, for about $0.53 per 1,000 opinions. The next step is one run on the test split.
+- **A low-cost replacement exists.** GPT-6 Luna with the guideline instructions, the checks and 4,000 characters matches 96% of full captions and 92% to 93% of short names on validation, for about $0.53 per 1,000 opinions. On the test split it matches 94% and 91%, against 73% and 7% for production.
 - **The prompt should stay long.** Both attempts to shorten it lowered the short-name score, and the saving on offer was 4 to 20 cents per 1,000 opinions.
 - **Compare prompts on repeated runs.** One run of this model is good to about 1.5 points on the short name.
 - **Short names are the gap.** Any model that returns a correct short name beats production. The docket name alone matches the gold short name on 42% of sampled validation records.

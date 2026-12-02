@@ -243,6 +243,8 @@ answer file, `data/candidates/luna_<prompt>_4000.jsonl`.
 | `guidelines_v3` | The same plus `prompts/checks_v3.md` |
 | `trim_v5` | The answer rules, `prompts/guidelines_model.md` and `prompts/checks_v2.md` |
 | `lean_v4` | `prompts/lean_v4.md` alone |
+| `production_v6` | `prompts/production_v6.md` alone: `guidelines_v2` reworded for production, four reply fields |
+| `production_v7` | `prompts/production_v7.md` alone: the same with a reply of the two names only |
 
 ```bash
 cd prod_replay

@@ -558,6 +558,100 @@
    "dollars_per_1000": 0.49
   }
  },
+ "luna_production_v6_4000": {
+  "all": {
+   "n": 1000,
+   "full_match": 0.962,
+   "full_strict": 0.851,
+   "full_char_ngram": 0.993,
+   "short_match": 0.905,
+   "short_strict": 0.885,
+   "short_char_ngram": 0.976,
+   "short_returned": 0.983
+  },
+  "answerable": {
+   "n": 915,
+   "full_match": 0.973,
+   "full_strict": 0.87,
+   "full_char_ngram": 0.997,
+   "short_match": 0.905,
+   "short_strict": 0.887,
+   "short_char_ngram": 0.977,
+   "short_returned": 1.0
+  },
+  "beyond_2k": {
+   "n": 67,
+   "full_match": 0.821,
+   "full_strict": 0.567,
+   "full_char_ngram": 0.966,
+   "short_match": 0.896,
+   "short_strict": 0.836,
+   "short_char_ngram": 0.975,
+   "short_returned": 1.0
+  },
+  "no_case_name": {
+   "n": 18,
+   "full_match": 0.944,
+   "full_strict": 0.944,
+   "full_char_ngram": 0.944,
+   "short_match": 0.944,
+   "short_strict": 0.944,
+   "short_char_ngram": 0.944,
+   "short_returned": 0.056
+  },
+  "cost": {
+   "input_tokens": 4248,
+   "output_tokens": 169,
+   "dollars_per_1000": 0.51
+  }
+ },
+ "luna_production_v7_4000": {
+  "all": {
+   "n": 1000,
+   "full_match": 0.968,
+   "full_strict": 0.874,
+   "full_char_ngram": 0.994,
+   "short_match": 0.916,
+   "short_strict": 0.899,
+   "short_char_ngram": 0.98,
+   "short_returned": 0.982
+  },
+  "answerable": {
+   "n": 915,
+   "full_match": 0.978,
+   "full_strict": 0.89,
+   "full_char_ngram": 0.997,
+   "short_match": 0.919,
+   "short_strict": 0.903,
+   "short_char_ngram": 0.983,
+   "short_returned": 1.0
+  },
+  "beyond_2k": {
+   "n": 67,
+   "full_match": 0.836,
+   "full_strict": 0.642,
+   "full_char_ngram": 0.966,
+   "short_match": 0.866,
+   "short_strict": 0.836,
+   "short_char_ngram": 0.941,
+   "short_returned": 0.985
+  },
+  "no_case_name": {
+   "n": 18,
+   "full_match": 0.944,
+   "full_strict": 0.944,
+   "full_char_ngram": 0.944,
+   "short_match": 0.944,
+   "short_strict": 0.944,
+   "short_char_ngram": 0.944,
+   "short_returned": 0.056
+  },
+  "cost": {
+   "input_tokens": 4182,
+   "output_tokens": 157,
+   "dollars_per_1000": 0.5
+  }
+ },
  "haiku_2000": {
   "all": {
    "n": 1000,

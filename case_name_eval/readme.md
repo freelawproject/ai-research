@@ -588,6 +588,8 @@ The before count for the full caption is the larger model's.
 | Version 3 | A fifth check on what the short name drops; more examples | 4,130 | 1 | 0.955 | 0.933 | 0.898 | $0.59 |
 | Trimmed | Version 2 without the notes for annotators (flags, ruling dates, the 8,000-character steps) | 3,073 | 3 | 0.959 | 0.909 | 0.881 | $0.49 |
 | Lean | Rules and checks merged into one text, each rule stated once | 1,723 | 1 | 0.943 | 0.789 | 0.747 | $0.33 |
+| Production wording | Version 2 with every sentence written for annotators rewritten for production use; same four reply fields | 3,346 | 1 | 0.962 | 0.905 | 0.878 | $0.51 |
+| **Production wording, two names** | **The same, with a reply of the two names only** | **3,272** | **1** | **0.968** | **0.916** | **0.892** | **$0.50** |
 
 Scores with three runs are averages. Prompt tokens exclude the document, which
 adds about 1,000.
@@ -596,6 +598,27 @@ adds about 1,000.
 - **Version 3 shows no real gain.** Its short-name score is inside the range of version 2's three runs (0.918 to 0.931).
 - **The trimmed version loses 1.6 points on short names.** Its best run (0.915) is below version 2's worst (0.918), so the loss is not chance. Only notes for annotators were removed, and which line matters is not known.
 - **The lean version loses 14 points on short names.** With the business-ending rule reduced to one table row, the dropped endings came back (69 records). A rule with its own heading and several contrasting examples is followed; the same rule as one line is not.
+
+### Wording for production
+
+Version 2 was written for building the gold set: it speaks of an evaluation
+set, of flags to tick and of rulings by date, and its reply carries two fields
+the names do not need (`caption_in_input` and `notes`). The production wording
+(`prod_replay/prompts/production_v7.md`) rewrites each of those sentences in
+place and removes none, and its reply holds the two names only.
+
+| Version 2 | Production wording |
+|---|---|
+| "You label court-document captions for an evaluation set. A person reviews every answer." | "You extract case names from court-document captions for a public legal database. The names are published as returned, so every answer must be exact." |
+| "(ruling of 2026-11-23)" | "(settled rule)" |
+| "record the complete caption from the first 8,000 characters and set the *cut off* flag" | "record the part of the caption that is visible. Do not complete the missing part from memory." |
+| "leave both fields empty and set the *no case name in the document* flag" | "leave both fields empty" |
+
+- **The two-name production wording is level with version 2.** Both names are right on 0.892 of records, against 0.893. Its full caption is a point higher and its short name a point lower, and its short-name score (0.916) is just under the range of version 2's three runs (0.918 to 0.931).
+- **It is one run.** The comparison is within the run-to-run change described below, so it shows no loss, not a gain.
+- **Rewriting kept what trimming lost.** The trimmed version removed the same annotator sentences and lost 1.6 points on short names. Rewriting them in place did not.
+- **A document with no case name:** the model returns both names empty on 17 of the 18 such validation records, and never returns an empty name for a document that has one.
+- **Not yet run on the test split.** The test result below is for version 2.
 
 ### How much the score moves between identical runs
 
@@ -811,7 +834,7 @@ Code and documentation in this folder. The data paths are listed under "Where th
 | `scoring/score.py` | Scores predictions against gold; `test_score.py` tests the metrics |
 | `results/production.json` | Production scores by split, segment, stratum and document type |
 | `prod_replay/run_candidates.py` | Sends the production prompt, the guideline instructions or a tuned version to a replacement model |
-| `prod_replay/prompts/` | `checks_v2.md` (the working checks), `checks_v3.md`, `guidelines_model.md` (trimmed guidelines) and `lean_v4.md`, kept as recorded versions |
+| `prod_replay/prompts/` | `production_v7.md` (the prompt worded for production, with a two-name reply), `production_v6.md` (the same with four reply fields), `checks_v2.md` (the working checks), and `checks_v3.md`, `guidelines_model.md`, `lean_v4.md`, kept as recorded versions |
 | `scoring/average_runs.py` | Averages repeated runs of one prompt and counts the records that change; `results/average_*.json` |
 | `annotator/gpt_batch.py`, `annotator/opus_names_batch.py` | GPT-6.2 Sol and Claude Opus 5 scoring runs on the validation split |
 | `scoring/compare_models.py` | Side-by-side scores and cost per 1,000 opinions; `results/comparison_validation.json` |

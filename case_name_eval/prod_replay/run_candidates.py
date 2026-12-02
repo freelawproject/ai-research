@@ -23,7 +23,12 @@ rules and the v2 checks merged into one shorter text, without the notes that
 only an annotator needs. `trim_v5` is `guidelines_v2` with the guideline text
 swapped for prompts/guidelines_model.md, a copy without the notes for
 annotators (flags, ruling dates, the 2,000 and 8,000 character steps); every
-rule, example and check is unchanged. Answers go to <model>_<prompt>_<chars>.jsonl.
+rule, example and check is unchanged. `production_v6` sends
+prompts/production_v6.md alone: the `guidelines_v2` text with the wording for
+annotators rewritten for production use (flags become `notes` and
+`caption_in_input`, 2,000 and 8,000 become the 4,000 characters sent), sentence
+for sentence, nothing removed. `production_v7` is `production_v6` with a
+reply of the two names only: no `caption_in_input`, no `notes`. Answers go to <model>_<prompt>_<chars>.jsonl.
 
 Reads records from ../data/annotations.db in sample order. Appends one JSON
 line per record to ../data/candidates/<model>_<chars>.jsonl and skips records
@@ -59,7 +64,13 @@ CHECKS = {
     "guidelines_v3": HERE / "prompts" / "checks_v3.md",
 }
 # Prompts that stand alone, with no guideline text before them. Same reply format.
-STANDALONE = {"lean_v4": HERE / "prompts" / "lean_v4.md"}
+STANDALONE = {
+    "lean_v4": HERE / "prompts" / "lean_v4.md",
+    "production_v6": HERE / "prompts" / "production_v6.md",
+    "production_v7": HERE / "prompts" / "production_v7.md",
+}
+# Prompts whose reply holds the two names only (the TOOL above).
+TWO_FIELDS = {"production", "production_v7"}
 # Answer rules, then a guideline file, then a checks file.
 COMPOSED = {
     "trim_v5": (HERE / "prompts" / "guidelines_model.md", HERE / "prompts" / "checks_v2.md")
@@ -171,7 +182,7 @@ def main() -> None:
         system = gpt_batch.system_prompt(args.chars)
         if CHECKS[args.prompt]:
             system += "\n" + CHECKS[args.prompt].read_text()
-    tool = GUIDELINES_TOOL if guidelines else TOOL
+    tool = TOOL if args.prompt in TWO_FIELDS else GUIDELINES_TOOL
     label = f"{args.model}_{args.prompt}" if guidelines else args.model
     suffix = "" if args.split == "validation" else f"_{args.split}"
     suffix += f"_r{args.run}" if args.run > 1 else ""

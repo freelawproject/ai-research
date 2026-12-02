@@ -5,6 +5,9 @@ Tables, kept apart so machine output can never overwrite human work:
 - records         the sampled clusters (from the replica CSV) and their split
 - preannotations  the Opus values and their agreement marks, one per record
 - suggestions     other model outputs offered as alternatives, by source
+- doc_type_labels whether a person confirmed the document as an opinion
+                  (`opinion` or `not opinion`); `records.doc_type` keeps the
+                  finer type the text rules gave
 - review_holds    fields put back in the review queue: why, and the value saved
                   before. Never auto-accepted; removed when the field is saved
 - field_labels    the accepted value of each name field, one row per
@@ -38,6 +41,22 @@ GOLD_DIR = DATA_DIR / "gold"
 MODEL_INPUT_CHARS = 2000
 WIDE_WINDOW_CHARS = 8000  # used when the caption is missing or cut off at 2,000
 WINDOW_DIR = DATA_DIR / "window_8k"
+# Sources of the opinion-or-not votes and how many characters each one read,
+# in display order. The class of a record is the majority of the LATEST_VOTES it
+# has: three decision models on every record, plus Opus on the records it read.
+# Two votes each way is no majority, and a person decides.
+VOTE_SOURCES = {
+    "Opus 5": MODEL_INPUT_CHARS,
+    "Jev 1.14 (8K)": WIDE_WINDOW_CHARS,
+    "mammoth-1 (8K)": WIDE_WINDOW_CHARS,
+    "Drex Max v1.2 (8K)": WIDE_WINDOW_CHARS,
+    "Jev 1.14": MODEL_INPUT_CHARS,
+    "mammoth-1": MODEL_INPUT_CHARS,
+    "Drex Max v1.2": MODEL_INPUT_CHARS,
+}
+LATEST_VOTES = ("Opus 5", "Jev 1.14 (8K)", "mammoth-1 (8K)", "Drex Max v1.2 (8K)")
+# Labels converted from the earlier nine-type flow are not opinion-or-not judgments.
+CONVERTED_NOTE = "Earlier confirmed as:"
 SPLITS = ("validation", "test")
 FIELDS = ("full", "short")
 FLAGS = {
@@ -101,6 +120,12 @@ CREATE TABLE IF NOT EXISTS suggestions (
     created_at      TEXT NOT NULL,
     PRIMARY KEY (cluster_id, source)
 );
+CREATE TABLE IF NOT EXISTS doc_type_labels (
+    cluster_id  INTEGER PRIMARY KEY REFERENCES records(cluster_id),
+    doc_type    TEXT NOT NULL,          -- 'opinion' or 'not opinion'
+    notes       TEXT NOT NULL DEFAULT '',
+    updated_at  TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS review_holds (
     cluster_id  INTEGER NOT NULL REFERENCES records(cluster_id),
     field       TEXT NOT NULL,
@@ -118,6 +143,17 @@ CREATE TABLE IF NOT EXISTS field_labels (
     notes       TEXT NOT NULL DEFAULT '',
     updated_at  TEXT NOT NULL,
     PRIMARY KEY (cluster_id, field)
+);
+
+-- One model's answer on whether a record is an opinion (decision_model/ fills it).
+CREATE TABLE IF NOT EXISTS opinion_votes (
+    cluster_id   INTEGER NOT NULL,
+    source       TEXT NOT NULL,
+    is_opinion   TEXT NOT NULL,     -- 'opinion' or 'not opinion'
+    probability  REAL,              -- the model's probability for that choice, when it gives one
+    kind         TEXT NOT NULL,     -- the model's document kind
+    created_at   TEXT NOT NULL,
+    PRIMARY KEY (cluster_id, source)
 );
 
 CREATE INDEX IF NOT EXISTS records_position ON records(position);
@@ -267,6 +303,42 @@ def auto_accept(conn: sqlite3.Connection) -> dict:
             )
     conn.commit()
     return added
+
+
+def opinion_classes(conn: sqlite3.Connection) -> dict[int, dict]:
+    """Opinion or not for each record, with where the answer comes from.
+
+    A label a person saved in the opinion-or-not flow wins. Otherwise the
+    class is the majority of the record's LATEST_VOTES. Records with a tied
+    vote and no label are left out.
+    """
+    marks = ", ".join("?" * len(LATEST_VOTES))
+    classes = {}
+    for cluster_id, yes, votes in conn.execute(
+        f"""
+        SELECT cluster_id, sum(is_opinion = 'opinion'), count(*)
+        FROM opinion_votes WHERE source IN ({marks}) GROUP BY cluster_id
+        """,
+        LATEST_VOTES,
+    ):
+        if yes * 2 != votes:
+            classes[cluster_id] = {
+                "is_opinion": yes * 2 > votes,
+                "source": "model majority",
+                "model_votes_for_opinion": f"{yes} of {votes}",
+            }
+        else:
+            classes[cluster_id] = {"model_votes_for_opinion": f"{yes} of {votes}"}
+    for cluster_id, label in conn.execute(
+        "SELECT cluster_id, doc_type FROM doc_type_labels WHERE notes NOT LIKE ?",
+        (CONVERTED_NOTE + "%",),
+    ):
+        classes[cluster_id] = {
+            **classes.get(cluster_id, {}),
+            "is_opinion": label == "opinion",
+            "source": "human",
+        }
+    return classes
 
 
 def now() -> str:

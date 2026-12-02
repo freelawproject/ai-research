@@ -17,10 +17,12 @@ ACCEPTED_BY = {"reviewed": "human", "auto": "auto"}
 def main() -> None:
     conn = store.connect()
     store.GOLD_DIR.mkdir(parents=True, exist_ok=True)
+    classes = store.opinion_classes(conn)
     for split in store.SPLITS:
         rows = conn.execute(
             """
-            SELECT r.cluster_id, r.court_id, r.jurisdiction, r.stratum, r.doc_type,
+            SELECT r.cluster_id, r.court_id, r.jurisdiction, r.stratum,
+                   r.doc_type,
                    r.extracted_by_ocr, r.llm_input, r.docket_case_name,
                    f.value AS case_name_full, s.value AS case_name,
                    f.status AS full_status, s.status AS short_status,
@@ -41,6 +43,10 @@ def main() -> None:
             for r in rows:
                 item = dict(r)
                 item["extracted_by_ocr"] = bool(item["extracted_by_ocr"])
+                opinion = classes.get(item["cluster_id"], {})
+                item["is_opinion"] = opinion.get("is_opinion")
+                item["is_opinion_source"] = opinion.get("source")
+                item["model_votes_for_opinion"] = opinion.get("model_votes_for_opinion")
                 item["full_accepted_by"] = ACCEPTED_BY[item.pop("full_status")]
                 item["short_accepted_by"] = ACCEPTED_BY[item.pop("short_status")]
                 item["flags"] = sorted(

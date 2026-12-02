@@ -1,0 +1,306 @@
+{
+ "Drex Max v1.2": {
+  "all": {
+   "records": 2000,
+   "accuracy": 0.927,
+   "not_opinion": {
+    "gold": 246,
+    "answered": 345,
+    "precision": 0.646,
+    "recall": 0.907,
+    "f1": 0.755
+   },
+   "opinion_recall": 0.93
+  },
+  "validation": {
+   "records": 1000,
+   "accuracy": 0.926,
+   "not_opinion": {
+    "gold": 115,
+    "answered": 163,
+    "precision": 0.626,
+    "recall": 0.887,
+    "f1": 0.734
+   },
+   "opinion_recall": 0.931
+  },
+  "test": {
+   "records": 1000,
+   "accuracy": 0.929,
+   "not_opinion": {
+    "gold": 131,
+    "answered": 182,
+    "precision": 0.665,
+    "recall": 0.924,
+    "f1": 0.773
+   },
+   "opinion_recall": 0.93
+  }
+ },
+ "Drex Max v1.2 (8K)": {
+  "all": {
+   "records": 2000,
+   "accuracy": 0.995,
+   "not_opinion": {
+    "gold": 246,
+    "answered": 238,
+    "precision": 0.996,
+    "recall": 0.963,
+    "f1": 0.979
+   },
+   "opinion_recall": 0.999
+  },
+  "validation": {
+   "records": 1000,
+   "accuracy": 0.995,
+   "not_opinion": {
+    "gold": 115,
+    "answered": 112,
+    "precision": 0.991,
+    "recall": 0.965,
+    "f1": 0.978
+   },
+   "opinion_recall": 0.999
+  },
+  "test": {
+   "records": 1000,
+   "accuracy": 0.995,
+   "not_opinion": {
+    "gold": 131,
+    "answered": 126,
+    "precision": 1.0,
+    "recall": 0.962,
+    "f1": 0.981
+   },
+   "opinion_recall": 1.0
+  }
+ },
+ "Heading rules": {
+  "all": {
+   "records": 2000,
+   "accuracy": 0.621,
+   "not_opinion": {
+    "gold": 246,
+    "answered": 921,
+    "precision": 0.221,
+    "recall": 0.829,
+    "f1": 0.349
+   },
+   "opinion_recall": 0.591
+  },
+  "validation": {
+   "records": 1000,
+   "accuracy": 0.602,
+   "not_opinion": {
+    "gold": 115,
+    "answered": 469,
+    "precision": 0.198,
+    "recall": 0.809,
+    "f1": 0.318
+   },
+   "opinion_recall": 0.575
+  },
+  "test": {
+   "records": 1000,
+   "accuracy": 0.639,
+   "not_opinion": {
+    "gold": 131,
+    "answered": 452,
+    "precision": 0.246,
+    "recall": 0.847,
+    "f1": 0.381
+   },
+   "opinion_recall": 0.608
+  }
+ },
+ "Jev 1.14": {
+  "all": {
+   "records": 2000,
+   "accuracy": 0.846,
+   "not_opinion": {
+    "gold": 246,
+    "answered": 486,
+    "precision": 0.436,
+    "recall": 0.862,
+    "f1": 0.579
+   },
+   "opinion_recall": 0.844
+  },
+  "validation": {
+   "records": 1000,
+   "accuracy": 0.829,
+   "not_opinion": {
+    "gold": 115,
+    "answered": 240,
+    "precision": 0.383,
+    "recall": 0.8,
+    "f1": 0.518
+   },
+   "opinion_recall": 0.833
+  },
+  "test": {
+   "records": 1000,
+   "accuracy": 0.863,
+   "not_opinion": {
+    "gold": 131,
+    "answered": 246,
+    "precision": 0.488,
+    "recall": 0.916,
+    "f1": 0.637
+   },
+   "opinion_recall": 0.855
+  }
+ },
+ "Jev 1.14 (8K)": {
+  "all": {
+   "records": 2000,
+   "accuracy": 0.985,
+   "not_opinion": {
+    "gold": 246,
+    "answered": 222,
+    "precision": 0.986,
+    "recall": 0.89,
+    "f1": 0.936
+   },
+   "opinion_recall": 0.998
+  },
+  "validation": {
+   "records": 1000,
+   "accuracy": 0.98,
+   "not_opinion": {
+    "gold": 115,
+    "answered": 99,
+    "precision": 0.98,
+    "recall": 0.843,
+    "f1": 0.906
+   },
+   "opinion_recall": 0.998
+  },
+  "test": {
+   "records": 1000,
+   "accuracy": 0.99,
+   "not_opinion": {
+    "gold": 131,
+    "answered": 123,
+    "precision": 0.992,
+    "recall": 0.931,
+    "f1": 0.961
+   },
+   "opinion_recall": 0.999
+  }
+ },
+ "Opus 5": {
+  "all": {
+   "records": 434,
+   "accuracy": 0.917,
+   "not_opinion": {
+    "gold": 54,
+    "answered": 80,
+    "precision": 0.613,
+    "recall": 0.907,
+    "f1": 0.732
+   },
+   "opinion_recall": 0.918
+  },
+  "validation": {
+   "records": 234,
+   "accuracy": 0.932,
+   "not_opinion": {
+    "gold": 28,
+    "answered": 42,
+    "precision": 0.643,
+    "recall": 0.964,
+    "f1": 0.771
+   },
+   "opinion_recall": 0.927
+  },
+  "test": {
+   "records": 200,
+   "accuracy": 0.9,
+   "not_opinion": {
+    "gold": 26,
+    "answered": 38,
+    "precision": 0.579,
+    "recall": 0.846,
+    "f1": 0.687
+   },
+   "opinion_recall": 0.908
+  }
+ },
+ "mammoth-1": {
+  "all": {
+   "records": 2000,
+   "accuracy": 0.885,
+   "not_opinion": {
+    "gold": 246,
+    "answered": 451,
+    "precision": 0.519,
+    "recall": 0.951,
+    "f1": 0.672
+   },
+   "opinion_recall": 0.876
+  },
+  "validation": {
+   "records": 1000,
+   "accuracy": 0.876,
+   "not_opinion": {
+    "gold": 115,
+    "answered": 221,
+    "precision": 0.48,
+    "recall": 0.922,
+    "f1": 0.631
+   },
+   "opinion_recall": 0.87
+  },
+  "test": {
+   "records": 1000,
+   "accuracy": 0.895,
+   "not_opinion": {
+    "gold": 131,
+    "answered": 230,
+    "precision": 0.557,
+    "recall": 0.977,
+    "f1": 0.71
+   },
+   "opinion_recall": 0.883
+  }
+ },
+ "mammoth-1 (8K)": {
+  "all": {
+   "records": 2000,
+   "accuracy": 0.987,
+   "not_opinion": {
+    "gold": 246,
+    "answered": 260,
+    "precision": 0.923,
+    "recall": 0.976,
+    "f1": 0.949
+   },
+   "opinion_recall": 0.989
+  },
+  "validation": {
+   "records": 1000,
+   "accuracy": 0.986,
+   "not_opinion": {
+    "gold": 115,
+    "answered": 119,
+    "precision": 0.924,
+    "recall": 0.957,
+    "f1": 0.94
+   },
+   "opinion_recall": 0.99
+  },
+  "test": {
+   "records": 1000,
+   "accuracy": 0.988,
+   "not_opinion": {
+    "gold": 131,
+    "answered": 141,
+    "precision": 0.922,
+    "recall": 0.992,
+    "f1": 0.956
+   },
+   "opinion_recall": 0.987
+  }
+ }
+}

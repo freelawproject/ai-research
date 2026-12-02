@@ -6,7 +6,7 @@ in [`../readme.md`](../readme.md). Paths are relative to `case_name_eval/`.
 ## 0. Get the existing data
 
 The data is at `s3://flp-ai-private/Golden-DO-NOT-DELETE/case-law/case-name-eval/`,
-not in the repository. To work with the finished set, skip steps 1 and 2.
+not in the repository. To work with the finished set, skip steps 1 to 3.
 
 ```bash
 aws sso login --profile dev-env
@@ -99,6 +99,8 @@ uv run python export_gold.py                # ../data/gold/{validation,test}.jso
 
 - **Auto-acceptance** runs inside `collect_preannotations.py`, `gpt_batch.py fetch` and `window_rerun.py collect`. It never changes a field that already has a label.
 - **Re-running a `gpt_batch.py export`** under a new `--run` name retries only the records without an answer.
+- **Opinion or not:** the "Opinion or not" tab confirms whether each record is an opinion. It starts from a guess based on the heading type and shows that type and the document's length. Keys `1` opinion, `2` not opinion, `d` confirms. The document-type filter on "All records" narrows the queue to one heading type.
+- **Opinion class:** a record's class is the majority answer of the models that read it (three decision models on 8,000 characters; Opus on 2,000 characters for 434 records). The "No model majority" tab holds the records tied two to two. It lists every model's answer, probability and document kind. "Agree" on a row picks that answer; `1` / `2` pick a value and `d` confirms. Nothing is picked in advance. A person's label goes to `doc_type_labels` and overrides the majority.
 - **Review keys:** `d` accept and next, `x` no case name, `s` skip, `j` / `k` next / previous, `e` edit, `1`–`9` take a source's value. In the field, Cmd+Enter accepts and Esc leaves it.
 
 **Store.** `data/annotations.db` (on S3 as `annotations.db`) keeps each kind of value in its own table:
@@ -109,11 +111,48 @@ uv run python export_gold.py                # ../data/gold/{validation,test}.jso
 | `preannotations` | The Opus value of each record |
 | `suggestions` | Other sources' values, one row per record and source |
 | `field_labels` | The accepted value of each name, with status `auto`, `reviewed` or `skipped` |
+| `doc_type_labels` | Whether a person confirmed the record as `opinion` or `not opinion`. `records.doc_type` keeps the finer type from the heading rules. |
+| `opinion_votes` | Each model's opinion-or-not answer, one row per record and source |
 | `review_holds` | Fields put back in the review queue, with the reason |
 
 The store is copied to `data/backups/` each time the app starts.
 
-## 3. Replay the production call
+## 3. Class each record as opinion or not
+
+Commands run from `decision_model/`. The decision-model keys are read from the
+environment (`TYPESAFE_API_KEY`, `MAMMOTH_API_KEY`, `DREX_API_KEY`); the Opus
+batch needs the AWS session and `conda run -n citator`.
+
+```bash
+# Requests: one file per model, at 2,000 and at 8,000 characters
+python3 opinion_votes.py requests --model jev-1.14.0
+python3 opinion_votes.py requests --model jev-1.14.0 --chars 8000
+#   repeat with: --model decision-models/baseten-mammoth-27b-latest
+#                --model drex-max-v1.2
+
+# Send them, then load the answers into the label store
+uv run --no-project --with "httpx>=0.27" python run_systemone.py run \
+    --name jev_opinion_8k --requests ../data/decision_model/requests/jev-1.14.0_opinion_8k.jsonl
+#   mammoth: --base-url https://inference.baseten.co --api-key-env MAMMOTH_API_KEY --auth-scheme Api-Key
+#   Drex:    --base-url https://console.nace.ai --api-key-env DREX_API_KEY
+python3 opinion_votes.py load --run jev_opinion_8k --source "Jev 1.14 (8K)"
+#   sources: "Jev 1.14", "mammoth-1", "Drex Max v1.2", and the same with " (8K)"
+
+# Opus on the 2,000-character splits plus 200 agreed records (Bedrock batch)
+conda run -n citator uv run --no-project --with boto3 python opus_batch.py select
+conda run -n citator uv run --no-project --with boto3 python opus_batch.py submit
+conda run -n citator uv run --no-project --with boto3 python opus_batch.py fetch
+conda run -n citator uv run --no-project --with boto3 python opus_batch.py retry
+
+# Label the ties in the app ("No model majority" tab), then export and score
+(cd ../annotator && uv run python export_gold.py)
+(cd ../scoring && python3 score_opinion.py)       # ../results/opinion_models.json
+```
+
+`opus_batch.py select` picks its records from the 2,000-character answers, so
+those must be loaded first.
+
+## 4. Replay the production call
 
 `prod_replay/replay_prod.py` sends the production request and records the raw
 reply. Library versions are pinned to CourtListener's lock file.
@@ -123,7 +162,7 @@ cd prod_replay
 conda run -n citator uv run python replay_prod.py --limit 100
 ```
 
-## 4. Score
+## 5. Score
 
 ```bash
 cd scoring

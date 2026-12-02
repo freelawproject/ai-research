@@ -18,6 +18,11 @@
     <div class="small muted">{{ f.auto }} auto-accepted · {{ f.reviewed }} reviewed{% if f.skipped %} · {{ f.skipped }} skipped{% endif %}</div>
   </div>
   {% endfor %}
+  <div class="stat">
+    <div class="n">{{ stats.types.todo }}</div>
+    <div class="l">Opinion or not, to confirm</div>
+    <div class="small muted">{{ stats.types.confirmed }} confirmed</div>
+  </div>
 </div>
 
 <form class="filters" method="get" action="/" id="filters">
@@ -46,6 +51,7 @@
   <span style="margin-left:auto; display:flex; gap:8px">
     <a class="btn-primary" href="/review/full?{{ query }}">Review full captions</a>
     <a class="btn-primary" href="/review/short?{{ query }}">Review short names</a>
+    <a class="btn-primary" href="/types?{{ query }}">Confirm opinion or not</a>
   </span>
 </form>
 
@@ -54,7 +60,7 @@
   <table class="tbl">
     <thead>
       <tr>
-        <th>#</th><th>Split</th><th>Stratum</th><th>Type</th><th>Court</th>
+        <th>#</th><th>Split</th><th>Stratum</th><th>Type from headings</th><th>Opinion?</th><th>Court</th>
         <th colspan="2">Full caption</th><th colspan="2">Short name</th><th>Docket name</th>
       </tr>
     </thead>
@@ -65,6 +71,7 @@
         <td><span class="badge {{ 'badge-violet' if r.split == 'test' else 'badge-teal' }}">{{ r.split }}</span></td>
         <td>{{ r.stratum }}</td>
         <td>{{ r.doc_type or '' }}</td>
+        <td class="state"><a href="/types/{{ r.cluster_id }}?{{ query }}">{% if r.opinion_label == 'opinion' %}<span class="badge badge-indigo">Opinion</span>{% elif r.opinion_label %}<span class="badge badge-gray">Not opinion</span>{% else %}<span class="badge badge-red">To confirm</span>{% endif %}</a></td>
         <td>{{ r.court_id }}</td>
         <td class="state">{{ state(r.full_status) }}</td>
         <td><a href="/review/full/{{ r.cluster_id }}?{{ query }}">{{ r.full_value | truncate(90) or '(empty)' }}</a></td>
@@ -88,7 +95,8 @@
   (ignoring capitalization, spacing and punctuation).
   <span class="badge badge-red">To review</span> the sources differ; the value shown is the Opus one.
   <span class="badge badge-green">Reviewed</span> saved by a person.
-  <strong>Type</strong> is a first pass from the headings in the text and has not been checked by hand.
+  <strong>Type from headings</strong> comes from text rules and is not checked by hand; the document-type filter uses it.
+  <strong>Opinion?</strong> is what a person confirmed.
 </p>
 {% endblock %}
 {% block scripts %}<script>initList();</script>{% endblock %}

@@ -15,6 +15,14 @@
         {{ f.title }} <span class="badge {{ 'badge-indigo' if f.todo else 'badge-green' }}">{{ f.todo }} to review</span>
       </a>
       {% endfor %}
+      <a class="nav-link {% if page == 'types' %}active{% endif %}" href="/types?{{ query }}">
+        Opinion or not <span class="badge {{ 'badge-indigo' if stats.types.todo else 'badge-green' }}">{{ stats.types.todo }} to confirm</span>
+      </a>
+      {% if stats.disputed.total %}
+      <a class="nav-link {% if page == 'disputed' %}active{% endif %}" href="/disputed?{{ query }}">
+        No model majority <span class="badge {{ 'badge-indigo' if stats.disputed.todo else 'badge-green' }}">{{ stats.disputed.todo }} to confirm</span>
+      </a>
+      {% endif %}
       <a class="nav-link {% if page == 'list' %}active{% endif %}" href="/?{{ query }}">All records</a>
       <div class="nav-right">
         <span class="small muted">{{ stats.complete }} of {{ stats.total }} records have both names accepted</span>

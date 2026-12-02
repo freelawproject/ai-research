@@ -30,8 +30,9 @@ import os
 import time
 from pathlib import Path
 
-import store
 from openai import OpenAI
+
+import store
 
 MODEL = "gpt-6.2-sol"
 SOURCE = store.SECOND_MODEL

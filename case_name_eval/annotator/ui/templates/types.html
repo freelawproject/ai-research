@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Opinion or not · {{ r.cluster_id }}{% endblock %}
+{% block main %}
+<div class="record-bar">
+  <h1 class="page-title">{{ 'No model majority' if disputed else 'Opinion or not' }}: record {{ r.position + 1 }}</h1>
+  <span class="badge {{ 'badge-violet' if r.split == 'test' else 'badge-teal' }}">{{ r.split }}</span>
+  <span class="badge badge-gray">{{ r.stratum }}</span>
+  <span class="badge badge-gray">{{ r.court_id }}</span>
+  {% if label %}<span class="badge badge-green">Confirmed</span>
+  {% else %}<span class="badge badge-red">To confirm</span>{% endif %}
+  <a class="small" href="https://www.courtlistener.com/opinion/{{ r.cluster_id }}/decision/" target="_blank" rel="noopener">Cluster {{ r.cluster_id }} on CourtListener</a>
+  <span class="record-nav">
+    {% if prev_id %}<a class="btn-outline" id="prev" href="{{ base }}/{{ prev_id }}?{{ query }}">Previous <kbd>k</kbd></a>{% endif %}
+    {% if next_id %}<a class="btn-outline" id="next" href="{{ base }}/{{ next_id }}?{{ query }}">Next <kbd>j</kbd></a>{% endif %}
+  </span>
+</div>
+
+<div class="workspace">
+  <section class="card pane" aria-label="Document text">
+    <h2>Document text</h2>
+    <div class="pane-scroll doc">
+      <div>{{ text_input }}</div>
+      <div class="cutoff" role="separator">2,000 characters. Production and the 2,000-character answers read up to here.</div>
+      {% if text_wide %}<div>{{ text_wide }}</div>{% endif %}
+      {% if text_after %}
+      <div class="cutoff" role="separator">8,000 characters. The 8,000-character answers read up to here. Text below is for reference.</div>
+      <div class="doc-after">{{ text_after }}</div>
+      {% endif %}
+      {% if text_more %}<div class="cutoff">{{ '{:,}'.format(text_more) }} more characters not shown.</div>{% endif %}
+    </div>
+  </section>
+
+  <section class="card pane" aria-label="Opinion or not">
+    <h2>Is this document an opinion?</h2>
+    <div class="pane-scroll">
+      <div class="context">
+        <span class="muted small">Type from the headings</span>
+        <div>
+          <strong>{{ rule_type }}</strong>{% if evidence %}<span class="muted">, because the text has</span> <code>{{ evidence }}</code>{% else %}<span class="muted">, because no heading rule matched</span>{% endif %}
+        </div>
+      </div>
+      <div class="context">
+        <span class="muted small">Length</span>
+        <div>About {{ pages }} page{{ '' if pages == 1 else 's' }} <span class="muted">({{ '{:,}'.format(r.plain_text_length) }} characters)</span></div>
+      </div>
+      <div class="context">
+        <span class="muted small">Accepted full caption</span>
+        <div>{{ full_value or '(no case name)' }}</div>
+      </div>
+
+      {% if votes %}
+      <h3 class="sub">Model answers</h3>
+      <table class="votes">
+        <thead>
+          <tr><th>Model</th><th>Text read</th><th>Answer</th><th>Probability</th><th>Kind</th><th><span class="sr-only">Agree</span></th></tr>
+        </thead>
+        <tbody>
+          {% for v in votes %}
+          <tr class="vote-row" data-type="{{ v.is_opinion }}">
+            <td>{{ v.source | replace(' (8K)', '') }}</td>
+            <td>{{ '{:,}'.format(v.chars) }} chars</td>
+            <td><span class="badge {{ 'badge-indigo' if v.is_opinion == 'opinion' else 'badge-gray' }}">{{ v.is_opinion | capitalize }}</span></td>
+            <td>{{ '%.2f' | format(v.probability) if v.probability is not none else 'not given' }}</td>
+            <td>{{ v.kind }}</td>
+            <td><button type="button" class="btn-outline vote-agree" data-type="{{ v.is_opinion }}"
+                        aria-label="Agree with {{ v.source }}: {{ v.is_opinion }}">Agree</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="small muted legend">
+        Answer colors: <span class="badge badge-indigo">Opinion</span> <span class="badge badge-gray">Not opinion</span>.
+        "Agree" picks that model's answer without saving. Rows with a green bar match the value picked below.
+        Probability is the model's own confidence in its answer, from 0 to 1.
+      </p>
+      {% endif %}
+
+      <h3 class="sub">Choose</h3>
+      <div class="type-grid" role="radiogroup" aria-label="Opinion or not">
+        {% for t in types %}
+        <button type="button" class="btn-outline type-option {% if t == selected %}active{% endif %}"
+                role="radio" aria-checked="{{ 'true' if t == selected else 'false' }}" data-type="{{ t }}">
+          {{ t | capitalize }} <kbd>{{ loop.index }}</kbd>
+        </button>
+        {% endfor %}
+      </div>
+      <p class="small muted legend">
+        The filled button is what will be saved.
+        {% if label %}It starts on the confirmed value.
+        {% elif disputed %}Nothing is picked yet, because the models are tied two to two.
+        {% else %}It starts on a guess from the heading type.{% endif %}
+        A number key picks a value without saving.
+      </p>
+
+      <label class="field" for="notes" style="margin-top:12px">Notes</label>
+      <textarea id="notes" rows="2">{{ label.notes if label else '' }}</textarea>
+      <p class="error small" id="error" hidden></p>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn-primary" id="save">Confirm and next <kbd>d</kbd></button>
+      <span class="small muted keys">
+        <kbd>1</kbd> opinion, <kbd>2</kbd> not opinion, <kbd>d</kbd> confirms.
+      </span>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  initTypeReview({
+    clusterId: {{ r.cluster_id }},
+    filters: {{ filters.model_dump() | tojson }},
+    base: {{ base | tojson }},
+    disputed: {{ disputed | tojson }},
+    query: {{ query | tojson }}
+  });
+</script>
+{% endblock %}

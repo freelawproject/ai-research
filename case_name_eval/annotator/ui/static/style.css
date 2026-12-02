@@ -248,3 +248,17 @@ label.field .badge { margin-left: 6px; }
   font-size: 13px; }
 .why strong { display: block; font-size: 12px; text-transform: uppercase;
   letter-spacing: .04em; margin-bottom: 2px; }
+
+/* document type page */
+.type-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.type-option { justify-content: space-between; font-size: 13px; padding: 8px 12px; }
+
+/* model answers on the opinion-or-not page */
+.votes { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 6px; }
+.votes th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--gray-700); padding: 4px 8px; border-bottom: 1px solid var(--gray-200); }
+.votes td { padding: 5px 8px; border-bottom: 1px solid var(--gray-200); color: #111827; }
+.votes .vote-row td:first-child { border-left: 4px solid transparent; }
+.votes .vote-row.agrees td:first-child { border-left-color: #059669; }
+.votes .vote-agree { padding: 2px 10px; font-size: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

@@ -1,0 +1,29 @@
+{
+  "version": "opinion_v1",
+  "purpose": "Decide whether a court document is an opinion, from its first 2,000 characters.",
+  "state_fields": ["document_start"],
+  "questions": {
+    "is_opinion": {
+      "type": "choice",
+      "instructions": "`document_start` is the first 2,000 characters of a document filed in a United States federal district or bankruptcy court. Is the document an opinion?",
+      "criteria": {
+        "opinion": "A judge explains the reasoning for a decision or a recommendation: the document sets out facts or procedural background and analyzes the law or the parties' arguments. Typical headings: Memorandum Opinion, Opinion and Order, Memorandum and Order, Memorandum Decision, Decision and Order, Findings of Fact and Conclusions of Law, Report and Recommendation. A document headed only 'Order' is still an opinion when it opens with background and analysis.",
+        "not opinion": "The document only announces a result or directs a step, with no reasoning: a short order granting or denying a motion, a scheduling or show-cause order, a judgment that only enters the result, a standing order or general procedures of a judge, court minutes, a letter to or from the court, a notice, a form, or text that is not a court document."
+      }
+    },
+    "kind": {
+      "type": "choice",
+      "instructions": "`document_start` is the first 2,000 characters of a document filed in a United States federal district or bankruptcy court. What kind of document is it?",
+      "criteria": {
+        "opinion": "a judge's reasoned decision: memorandum opinion, opinion and order, memorandum and order, decision and order, findings of fact and conclusions of law",
+        "report and recommendation": "a magistrate judge's report, findings or recommendation addressed to a district judge",
+        "order": "an order in one case that directs a step or rules on a request without extended reasoning",
+        "judgment": "the document that enters the final result of the case, usually one page",
+        "standing order": "a judge's or court's general rules or procedures for all cases, not a ruling in one case",
+        "minutes": "court minutes or a minute entry recording a hearing or proceeding",
+        "letter": "a letter to or from the court, with a salutation such as 'Dear Judge' or 'Dear Counsel'",
+        "other": "none of the above"
+      }
+    }
+  }
+}

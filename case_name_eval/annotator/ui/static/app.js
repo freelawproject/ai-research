@@ -182,3 +182,84 @@ function initReview(config) {
     }
   });
 }
+
+/* ---------- opinion-or-not page ---------- */
+
+function selectType(button) {
+  document.querySelectorAll(".type-option").forEach((option) => {
+    const active = option === button;
+    option.classList.toggle("active", active);
+    option.setAttribute("aria-checked", active ? "true" : "false");
+  });
+  document.querySelectorAll(".vote-row").forEach((row) => {
+    row.classList.toggle("agrees", row.dataset.type === button.dataset.type);
+  });
+}
+
+async function saveType(config) {
+  document.getElementById("error").hidden = true;
+  const selected = document.querySelector(".type-option.active");
+  if (!selected) { showError("Pick opinion or not opinion first."); return; }
+  const body = {
+    doc_type: selected.dataset.type,
+    notes: document.getElementById("notes").value,
+    split: config.filters.split,
+    stratum: config.filters.stratum,
+    filter_doc_type: config.filters.doc_type,
+    disputed: config.disputed,
+  };
+  let response;
+  try {
+    response = await fetch("/api/type/" + config.clusterId, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    showError("Could not reach the app. Check that it is still running, then save again.");
+    return;
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    showError(typeof data.detail === "string" ? data.detail : "The save was rejected.");
+    return;
+  }
+  location.href = data.next_id
+    ? config.base + "/" + data.next_id + "?" + config.query
+    : "/?" + config.query;
+}
+
+function initTypeReview(config) {
+  const options = [...document.querySelectorAll(".type-option")];
+  options.forEach((button) => button.addEventListener("click", () => selectType(button)));
+  document.querySelectorAll(".vote-agree").forEach((button) => {
+    button.addEventListener("click", () =>
+      selectType(options.find((option) => option.dataset.type === button.dataset.type)));
+  });
+  const picked = options.find((option) => option.classList.contains("active"));
+  if (picked) selectType(picked);
+  document.getElementById("save").addEventListener("click", () => saveType(config));
+
+  document.addEventListener("keydown", (event) => {
+    if (inTextField(event.target)) {
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        saveType(config);
+      } else if (event.key === "Escape") {
+        event.target.blur();
+      }
+      return;
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "d") {
+      event.preventDefault();
+      saveType(config);
+    } else if (event.key === "j" || event.key === "k") {
+      const link = document.getElementById(event.key === "j" ? "next" : "prev");
+      if (link) link.click();
+    } else if (/^[1-9]$/.test(event.key) && options[Number(event.key) - 1]) {
+      event.preventDefault();
+      selectType(options[Number(event.key) - 1]);
+    }
+  });
+}

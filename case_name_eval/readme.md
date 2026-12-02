@@ -12,6 +12,7 @@ Built 2026-11-20 to 2026-11-23.
 - **Production:** the names stored on the opinion cluster today, written by `gpt-4o-mini` with the production prompt.
 - **Gold:** the accepted correct name for a record.
 - **Model input:** the first 2,000 characters of the document text. This is all the production model reads.
+- **Opinion:** a document in which a judge explains the reasoning for a decision or a recommendation. Every record is classed as opinion or not opinion.
 
 ## Bottom line
 
@@ -20,6 +21,7 @@ Built 2026-11-20 to 2026-11-23.
 - **Gold set:** 2,000 records with both names, split into 1,000 validation and 1,000 test. It is stored on S3; see "Where the data is".
 - **Full caption:** production matches gold on an estimated 91% of imported opinions.
 - **Short name:** production matches gold on under 1%, because the model leaves the short name out of its reply.
+- **Opinion or not:** each record also carries a document class. 1,754 are opinions and 246 are not; the 246 hold most of the records whose case name is missing or outside the model input.
 - **Use:** tune and compare replacement models on the validation split. Report final numbers on the test split.
 
 ## Where the data is
@@ -38,6 +40,7 @@ copies it into `data/`; the paths below are relative to
 | `gpt_batch/` | GPT-6.2 Sol requests and replies |
 | `prod_replay/` | `gpt-4o-mini` replies to the production call |
 | `scores/` | Per-record scores for each scored model |
+| `decision_model/` | Requests and replies of the opinion-or-not runs |
 
 Each line of a gold file is one record:
 
@@ -48,7 +51,11 @@ Each line of a gold file is one record:
 | `case_name_full`, `case_name` | The gold names. Both are empty when the document has no case name. |
 | `flags` | See "Flags on gold records" below |
 | `full_accepted_by`, `short_accepted_by` | `auto` when two sources agreed, `human` when the reviewer saved it |
-| `court_id`, `jurisdiction`, `stratum`, `doc_type`, `extracted_by_ocr` | For breaking results down |
+| `court_id`, `jurisdiction`, `stratum`, `extracted_by_ocr` | For breaking results down |
+| `doc_type` | Document type from heading rules. Not checked by hand. |
+| `is_opinion` | `true` when the document is an opinion, `false` when it is not; `null` when the models are tied and no person has decided |
+| `is_opinion_source` | `model majority`: most of the models gave that answer. Three decision models read the first 8,000 characters of every record; a fourth, larger model read the first 2,000 characters of 434 records. `human`: a person decided, which overrides the models. |
+| `model_votes_for_opinion` | Models that answered "opinion" out of the models that read the record, such as `3 of 4` |
 | `docket_case_name` | The docket's name, for reference |
 | `notes` | Reviewer or acceptance notes |
 
@@ -311,13 +318,96 @@ call on 100 validation records returned a short name once.
 The 72 empty captions are sampled on purpose through `name_unchanged`. They are
 about 0.3% of the pool.
 
+## Document type: opinion or not
+
+Every gold record also says whether the document is an opinion. The class
+comes from a vote of four models, and a person decided the ties.
+
+**Definition.** An opinion is a document in which a judge explains the
+reasoning for a decision or a recommendation. A "Memorandum and Order" and a
+report and recommendation are opinions. A document that only announces a
+result or directs a step is not: a short order, a judgment that only enters
+the result, a standing order, court minutes, a letter. The heading does not
+decide it; a document headed only "Order" is an opinion when it gives
+background and analysis. The full wording is in `decision_model/opinion_v1.json`.
+
+### How the class was compiled
+
+1. **First pass, 2,000 characters.** Three decision models (Jev 1.14, mammoth-1, Drex Max v1.2) answered "opinion" or "not opinion" for all 2,000 records from the model input. They agreed on 1,766 records and split on 234.
+2. **A larger model on the hard records.** Claude Opus 5 answered the same question, from the same 2,000 characters, for 434 records: the 234 splits and 200 records sampled from the 1,766 agreements.
+3. **Second pass, 8,000 characters.** The three decision models answered again from the first 8,000 characters. A long caption can fill the first 2,000 characters, so the shorter read often shows no reasoning at all. With the longer read the three agree on 1,946 records and split on 54.
+4. **Majority vote.** The voters are the three 8,000-character answers, plus the Opus answer on the 434 records it read. The majority is the class.
+5. **A person decides the rest.** Ten records tied two to two, and a reviewer labeled each one. A reviewer's label overrides the vote wherever one exists.
+
+| How the class was set | Records | Meaning |
+|---|---|---|
+| Model majority | 1,973 | Most models gave this answer; no person read the record for this purpose |
+| Reviewer, tie | 10 | The models tied two to two |
+| Reviewer, other | 17 | Labeled during review; 4 of these go against the model majority |
+
+| Class | Validation | Test | All |
+|---|---|---|---|
+| Opinion | 885 | 869 | 1,754 |
+| Not opinion | 115 | 131 | 246 |
+
+About one record in eight (12%) is not an opinion. The sample over-represents
+some kinds of record, so this is not the share among all imported opinions.
+
+### Document type and the case name
+
+The class predicts whether the case name is easy to find. Nearly every
+opinion has its full caption inside the model input; only about half of the
+other documents do.
+
+| Class | Records | Full caption inside 2,000 characters | Cut off at 2,000 | Starts after 2,000 | No case name |
+|---|---|---|---|---|---|
+| Opinion | 1,754 | 1,675 (95%) | 69 | 6 | 4 |
+| Not opinion | 246 | 137 (56%) | 13 | 68 | 28 |
+
+- **Opinions fail in one way:** a long caption runs past 2,000 characters (69 records).
+- **Other documents fail in two ways:** the name starts later, as in a letter that opens with a letterhead (68 records), or there is no name at all, as in a standing order for all cases (28 records).
+
+### Models against the gold class
+
+`scoring/score_opinion.py` scores each source's answers against the gold
+class. The class "not opinion" is the rare one, so it carries the detail:
+**precision** is the share of a source's "not opinion" answers that are right,
+and **recall** is the share of the real non-opinions it finds. Higher is
+better for every column.
+
+Test split, 1,000 records (131 not opinion):
+
+| Source | Text read | Accuracy | Not opinion: precision | Not opinion: recall | Opinions found |
+|---|---|---|---|---|---|
+| Drex Max v1.2 | 8,000 | 0.995 | 1.000 | 0.962 | 1.000 |
+| Jev 1.14 | 8,000 | 0.990 | 0.992 | 0.931 | 0.999 |
+| mammoth-1 | 8,000 | 0.988 | 0.922 | 0.992 | 0.987 |
+| Drex Max v1.2 | 2,000 | 0.929 | 0.665 | 0.924 | 0.930 |
+| mammoth-1 | 2,000 | 0.895 | 0.557 | 0.977 | 0.883 |
+| Jev 1.14 | 2,000 | 0.863 | 0.488 | 0.916 | 0.855 |
+| Heading rules | whole text | 0.639 | 0.246 | 0.847 | 0.608 |
+
+Validation scores are within 0.02 of these for the 8,000-character rows, except
+Jev's recall of non-opinions (0.843). All rows are in `results/opinion_models.json`.
+
+- **Reading more text matters more than the choice of model.** At 2,000 characters the best model is right on 93 of 100 records; at 8,000 all three are right on 99 of 100.
+- **The 2,000-character errors run one way.** Every model finds over 90% of the non-opinions but also sends 7% to 15% of real opinions there. Example: a caption with thirty parties fills the input, so the document looks like it has no reasoning.
+- **The heading rules are not usable.** They are right on 64 of 100 records, because many opinions carry the heading "Order".
+- **The 8,000-character rows are not independent.** Those three answers are the votes that set the class, so each model is scored against a label it helped form. The rows show how often each model sides with the majority, not accuracy against a separate reference.
+- **Claude Opus 5 is not in the table.** It read 434 records chosen to be hard, so its score (0.917 accuracy on those records, from 2,000 characters) cannot be compared with the rows above. On the same 434 records and the same text, the decision models score 0.908 (Drex Max), 0.714 (mammoth-1) and 0.532 (Jev).
+
+Cost of all runs: under $1.50 for the three decision models across both
+passes (about 12 million input tokens), plus one Opus batch of 745,000 input
+and 92,000 output tokens.
+
 ## Limits
 
 - **The gold favors the sources that built it.** 1,437 full captions were accepted because Opus and production agreed, and no reviewer read them. A shared mistake would be counted as correct.
 - **Opus wrote the starting value for every record.** A future Claude model may match the gold's style choices more often than another model family.
 - **Pool sizes use the earlier start date.** The weighted estimates move slightly when the strata are recounted from 2025-10-15.
 - **Corrections cannot be fully checked.** A model that silently fixed a scanning error leaves a label that differs from the text. The check finds this only when the corrected word appears nowhere in the document.
-- **Document types are unverified.** Letters are detected reliably; the opinion and order types are not.
+- **The heading types (`doc_type`) are unverified.** Letters are detected reliably; the opinion and order types are not. Use `is_opinion` for opinion or not.
+- **The opinion class is a model vote.** A reviewer read 27 of the 2,000 records for it. A mistake shared by the models would be counted as correct.
 - **Third-party models built part of the gold.** A replacement model from the same family as a gold source needs this stated beside its score.
 
 ## Conclusion
@@ -339,6 +429,9 @@ Code and documentation in this folder. The data paths are listed under "Where th
 | `sync_data.sh` | Copies `data/` to and from the S3 location |
 | `scoring/score.py` | Scores predictions against gold; `test_score.py` tests the metrics |
 | `results/production.json` | Production scores by split, segment, stratum and document type |
+| `scoring/score_opinion.py` | Scores opinion-or-not answers against the gold class |
+| `results/opinion_models.json` | Opinion-or-not scores of each model, by split |
+| `decision_model/` | Opinion-or-not question, decision-model runner and the Opus batch script |
 | `annotator/` | Review app, label store scripts and `check_gold.py` |
 | `sampling/` | Replica queries |
 | `prod_replay/` | Production call replay |

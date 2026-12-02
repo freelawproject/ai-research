@@ -18,16 +18,28 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from urllib.parse import urlencode
 
-import store
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
+import doc_types
+import store
+
 HERE = Path(__file__).resolve().parent
 CONTEXT_CHARS = 6000  # text shown after the model input, for the annotator only
 FIELD_TITLES = {"full": "Full captions", "short": "Short names"}
+OPINION_CHOICES = ("opinion", "not opinion")
+# Heading-rule types that start as "opinion" until a person confirms.
+STARTS_AS_OPINION = {"opinion", "report and recommendation"}
+CHARS_PER_PAGE = 2500  # rough length of a typed court page
+# Records on which the latest model votes on opinion or not are tied.
+DISPUTED = (
+    "r.cluster_id IN (SELECT cluster_id FROM opinion_votes WHERE source IN ("
+    + ", ".join("?" * len(store.LATEST_VOTES))
+    + ") GROUP BY cluster_id HAVING 2 * sum(is_opinion = 'opinion') = count(*))"
+)
 FIELD_FLAGS = {
     "full": list(store.FLAGS),
     "short": ["no_caption", "ocr_error", "unsure"],
@@ -142,6 +154,16 @@ def progress(conn) -> dict:
             "skipped": skipped,
             "todo": total - auto - reviewed - skipped,
         }
+    confirmed = conn.execute("SELECT count(*) FROM doc_type_labels").fetchone()[0]
+    out["types"] = {"confirmed": confirmed, "todo": total - confirmed}
+    disputed, disputed_todo = conn.execute(
+        f"""
+        SELECT count(*), coalesce(sum(t.cluster_id IS NULL), 0) FROM records r
+        LEFT JOIN doc_type_labels t USING (cluster_id) WHERE {DISPUTED}
+        """,
+        store.LATEST_VOTES,
+    ).fetchone()
+    out["disputed"] = {"total": disputed, "todo": disputed_todo}
     out["complete"] = conn.execute(
         """
         SELECT count(*) FROM (
@@ -218,12 +240,14 @@ def index(request: Request):
         rows = conn.execute(
             f"""
             SELECT r.cluster_id, r.position, r.split, r.stratum, r.court_id,
-                   r.docket_case_name, r.doc_type,
+                   r.docket_case_name,
+                   r.doc_type, t.doc_type AS opinion_label,
                    f.status AS full_status, s.status AS short_status,
                    coalesce(f.value, p.case_name_full, '') AS full_value,
                    coalesce(s.value, p.case_name, '') AS short_value
             FROM records r
             LEFT JOIN preannotations p USING (cluster_id)
+            LEFT JOIN doc_type_labels t USING (cluster_id)
             LEFT JOIN field_labels f
                    ON f.cluster_id = r.cluster_id AND f.field = 'full'
             LEFT JOIN field_labels s
@@ -426,4 +450,182 @@ def save(field: str, cluster_id: int, body: LabelIn):
         next_id = neighbour(conn, field, filters, record["position"], 1)
         if next_id is None:
             next_id = neighbour(conn, field, filters, -1, 1)
+    return {"ok": True, "next_id": next_id}
+
+
+# ---------- opinion or not opinion
+
+
+class TypeIn(BaseModel):
+    doc_type: str
+    notes: str = Field(default="", max_length=2000)
+    split: str = ""
+    stratum: str = ""
+    filter_doc_type: str = ""
+    disputed: bool = False
+
+
+def type_neighbour(
+    conn,
+    filters: Filters,
+    position: int,
+    step: int,
+    pending_only: bool = True,
+    disputed: bool = False,
+) -> int | None:
+    """Next or previous record in the opinion-or-not queue.
+
+    With pending_only, records already confirmed are left out. With disputed,
+    the queue holds only the records on which the models' votes are tied.
+    """
+    where, params = filters.clause()
+    if disputed:
+        where += f" AND {DISPUTED}"
+        params += store.LATEST_VOTES
+    op, order = (">", "ASC") if step > 0 else ("<", "DESC")
+    pending = "AND t.cluster_id IS NULL" if pending_only else ""
+    row = conn.execute(
+        f"""
+        SELECT r.cluster_id FROM records r
+        LEFT JOIN doc_type_labels t USING (cluster_id)
+        WHERE {where} {pending} AND r.position {op} ?
+        ORDER BY r.position {order} LIMIT 1
+        """,
+        [*params, position],
+    ).fetchone()
+    return row["cluster_id"] if row else None
+
+
+def type_start(request: Request, disputed: bool):
+    """Jump to the first record of the queue not yet confirmed."""
+    filters = read_filters(request)
+    base = "/disputed" if disputed else "/types"
+    with store.session() as conn:
+        cluster_id = type_neighbour(conn, filters, -1, 1, disputed=disputed)
+        if cluster_id is None and disputed:  # all confirmed: open the first one
+            cluster_id = type_neighbour(
+                conn, filters, -1, 1, pending_only=False, disputed=True
+            )
+    if cluster_id is None:
+        return RedirectResponse(f"/?{filters.query()}")
+    return RedirectResponse(f"{base}/{cluster_id}?{filters.query()}")
+
+
+@app.get("/types")
+def types_start(request: Request):
+    return type_start(request, disputed=False)
+
+
+@app.get("/disputed")
+def disputed_start(request: Request):
+    return type_start(request, disputed=True)
+
+
+@app.get("/types/{cluster_id}", response_class=HTMLResponse)
+def types_review(request: Request, cluster_id: int):
+    return type_review(request, cluster_id, disputed=False)
+
+
+@app.get("/disputed/{cluster_id}", response_class=HTMLResponse)
+def disputed_review(request: Request, cluster_id: int):
+    return type_review(request, cluster_id, disputed=True)
+
+
+def type_review(request: Request, cluster_id: int, disputed: bool):
+    filters = read_filters(request)
+    with store.session() as conn:
+        record = conn.execute(
+            "SELECT * FROM records WHERE cluster_id = ?", (cluster_id,)
+        ).fetchone()
+        if record is None:
+            raise HTTPException(404, "No such record")
+        label = conn.execute(
+            "SELECT * FROM doc_type_labels WHERE cluster_id = ?", (cluster_id,)
+        ).fetchone()
+        full = conn.execute(
+            "SELECT value FROM field_labels WHERE cluster_id = ? AND field = 'full'",
+            (cluster_id,),
+        ).fetchone()
+        position = record["position"]
+        prev_id = type_neighbour(
+            conn, filters, position, -1, pending_only=False, disputed=disputed
+        )
+        next_id = type_neighbour(
+            conn, filters, position, 1, pending_only=False, disputed=disputed
+        )
+        by_source = {
+            row["source"]: row
+            for row in conn.execute(
+                "SELECT * FROM opinion_votes WHERE cluster_id = ?", (cluster_id,)
+            )
+        }
+        stats = progress(conn)
+    votes = [
+        {"chars": chars, **dict(by_source[source])}
+        for source, chars in store.VOTE_SOURCES.items()
+        if source in by_source
+    ]
+    rule_type, evidence = doc_types.classify(record["plain_text"])
+    # The models are tied on a disputed record, so nothing is picked for the person.
+    starting = (
+        "" if disputed else OPINION_CHOICES[0 if rule_type in STARTS_AS_OPINION else 1]
+    )
+    limit, wide = store.MODEL_INPUT_CHARS, store.WIDE_WINDOW_CHARS
+    return templates.TemplateResponse(
+        request,
+        "types.html",
+        {
+            "page": "disputed" if disputed else "types",
+            "base": "/disputed" if disputed else "/types",
+            "disputed": disputed,
+            "votes": votes,
+            "r": record,
+            "label": label,
+            "selected": label["doc_type"] if label else starting,
+            "rule_type": rule_type,
+            "evidence": evidence,
+            "types": OPINION_CHOICES,
+            "pages": max(1, round(record["plain_text_length"] / CHARS_PER_PAGE)),
+            "full_value": full["value"] if full else "",
+            "text_input": record["plain_text"][:limit],
+            "text_wide": record["plain_text"][limit:wide],
+            "text_after": record["plain_text"][wide : wide + CONTEXT_CHARS],
+            "text_more": max(0, record["plain_text_length"] - wide - CONTEXT_CHARS),
+            "filters": filters,
+            "query": filters.query(),
+            "prev_id": prev_id,
+            "next_id": next_id,
+            "stats": stats,
+        },
+    )
+
+
+@app.post("/api/type/{cluster_id}")
+def save_type(cluster_id: int, body: TypeIn):
+    if body.doc_type not in OPINION_CHOICES:
+        raise HTTPException(422, f"Choose one of {list(OPINION_CHOICES)}")
+    filters = Filters(
+        split=body.split, stratum=body.stratum, doc_type=body.filter_doc_type
+    )
+    with store.session() as conn:
+        record = conn.execute(
+            "SELECT position FROM records WHERE cluster_id = ?", (cluster_id,)
+        ).fetchone()
+        if record is None:
+            raise HTTPException(404, "No such record")
+        conn.execute(
+            """
+            INSERT INTO doc_type_labels VALUES (?, ?, ?, ?)
+            ON CONFLICT(cluster_id) DO UPDATE SET
+                doc_type = excluded.doc_type, notes = excluded.notes,
+                updated_at = excluded.updated_at
+            """,
+            (cluster_id, body.doc_type, body.notes.strip(), store.now()),
+        )
+        conn.commit()
+        next_id = type_neighbour(
+            conn, filters, record["position"], 1, disputed=body.disputed
+        )
+        if next_id is None:
+            next_id = type_neighbour(conn, filters, -1, 1, disputed=body.disputed)
     return {"ok": True, "next_id": next_id}

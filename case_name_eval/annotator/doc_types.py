@@ -63,24 +63,35 @@ NOT_A_JUDGMENT = re.compile(r"SUMMARY JUDGMENT|MOTION FOR .{0,40}JUDGMENT")
 ORDER = re.compile(r"\bORDER\b")
 
 
-def doc_type(text: str) -> str:
-    """The document type, from the headings in the start of the text."""
+def classify(text: str) -> tuple[str, str]:
+    """The document type and the heading words that decided it.
+
+    The second value is empty when no rule matched and the type is "other".
+    """
     start = re.sub(r"\s+", " ", text[: store.WIDE_WINDOW_CHARS].upper())
     top = re.sub(r"\s+", " ", text[:3000].upper())
-    if LETTER.search(start) or LETTER_HEADING.search(top):
-        return (
-            "letter from the court"
-            if FROM_COURT.search(start)
-            else "letter to the court"
-        )
+    letter = LETTER.search(start) or LETTER_HEADING.search(top)
+    if letter:
+        from_court = FROM_COURT.search(start)
+        if from_court:
+            return "letter from the court", from_court.group(0)
+        return "letter to the court", letter.group(0)
     for name, pattern in HEADINGS:
-        if pattern.search(top):
-            return name
-    if JUDGMENT.search(top) and not NOT_A_JUDGMENT.search(top):
-        return "judgment"
-    if ORDER.search(top):
-        return "order"
-    return "other"
+        match = pattern.search(top)
+        if match:
+            return name, match.group(0)
+    judgment = JUDGMENT.search(top)
+    if judgment and not NOT_A_JUDGMENT.search(top):
+        return "judgment", judgment.group(0)
+    order = ORDER.search(top)
+    if order:
+        return "order", order.group(0)
+    return "other", ""
+
+
+def doc_type(text: str) -> str:
+    """The document type, from the headings in the start of the text."""
+    return classify(text)[0]
 
 
 def main() -> None:

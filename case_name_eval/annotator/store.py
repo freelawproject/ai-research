@@ -156,6 +156,19 @@ CREATE TABLE IF NOT EXISTS opinion_votes (
     PRIMARY KEY (cluster_id, source)
 );
 
+-- A gold value put up for a second look, with the reason and the model answer
+-- that raised it (gold_checks.py fills it). The label itself is not touched.
+CREATE TABLE IF NOT EXISTS gold_checks (
+    cluster_id    INTEGER NOT NULL REFERENCES records(cluster_id),
+    field         TEXT NOT NULL,      -- 'full' or 'short'
+    reason        TEXT NOT NULL,
+    model_source  TEXT NOT NULL,
+    model_value   TEXT NOT NULL,
+    created_at    TEXT NOT NULL,
+    checked_at    TEXT,               -- set when a person saves the field from the check tab
+    PRIMARY KEY (cluster_id, field)
+);
+
 CREATE INDEX IF NOT EXISTS records_position ON records(position);
 """
 

@@ -1,0 +1,104 @@
+{
+ "production": {
+  "all": {
+   "n": 654,
+   "full_match": 0.622,
+   "full_strict": 0.555,
+   "short_match": 0.08,
+   "short_strict": 0.064,
+   "short_returned": 0.197
+  },
+  "answerable": {
+   "n": 581,
+   "full_match": 0.67,
+   "full_strict": 0.596,
+   "short_match": 0.062,
+   "short_strict": 0.046,
+   "short_returned": 0.131
+  },
+  "beyond_2k": {
+   "n": 55,
+   "full_match": 0.018,
+   "full_strict": 0.0,
+   "short_match": 0.273,
+   "short_strict": 0.255,
+   "short_returned": 0.655
+  },
+  "no_case_name": {
+   "n": 18,
+   "full_match": 0.944,
+   "full_strict": 0.944,
+   "short_match": 0.056,
+   "short_strict": 0.056,
+   "short_returned": 0.944
+  }
+ },
+ "opus_2000": {
+  "all": {
+   "n": 654,
+   "full_match": 0.91,
+   "full_strict": 0.91,
+   "short_match": 0.946,
+   "short_strict": 0.945,
+   "short_returned": 0.93
+  },
+  "answerable": {
+   "n": 581,
+   "full_match": 0.99,
+   "full_strict": 0.99,
+   "short_match": 0.993,
+   "short_strict": 0.993,
+   "short_returned": 1.0
+  },
+  "beyond_2k": {
+   "n": 55,
+   "full_match": 0.036,
+   "full_strict": 0.036,
+   "short_match": 0.436,
+   "short_strict": 0.418,
+   "short_returned": 0.491
+  },
+  "no_case_name": {
+   "n": 18,
+   "full_match": 1.0,
+   "full_strict": 1.0,
+   "short_match": 1.0,
+   "short_strict": 1.0,
+   "short_returned": 0.0
+  }
+ },
+ "sol_2000": {
+  "all": {
+   "n": 654,
+   "full_match": 0.901,
+   "full_strict": 0.813,
+   "short_match": 0.928,
+   "short_strict": 0.919,
+   "short_returned": 0.931
+  },
+  "answerable": {
+   "n": 581,
+   "full_match": 0.981,
+   "full_strict": 0.883,
+   "short_match": 0.974,
+   "short_strict": 0.966,
+   "short_returned": 1.0
+  },
+  "beyond_2k": {
+   "n": 55,
+   "full_match": 0.036,
+   "full_strict": 0.036,
+   "short_match": 0.436,
+   "short_strict": 0.418,
+   "short_returned": 0.491
+  },
+  "no_case_name": {
+   "n": 18,
+   "full_match": 0.944,
+   "full_strict": 0.944,
+   "short_match": 0.944,
+   "short_strict": 0.944,
+   "short_returned": 0.056
+  }
+ }
+}

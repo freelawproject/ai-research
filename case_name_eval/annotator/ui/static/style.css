@@ -262,3 +262,8 @@ label.field .badge { margin-left: 6px; }
 .votes .vote-row.agrees td:first-child { border-left-color: #059669; }
 .votes .vote-agree { padding: 2px 10px; font-size: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* gold re-check: the two values side by side under the reason */
+.why-pair { margin-top: 6px; color: #451a03; }
+.why-pair span { display: inline-block; min-width: 190px; font-weight: 600; }
+.why .small { margin-top: 6px; }

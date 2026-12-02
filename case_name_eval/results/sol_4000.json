@@ -1,0 +1,242 @@
+{
+ "name": "sol_4000",
+ "splits": {
+  "validation": {
+   "all": {
+    "n": 1000,
+    "full_match": 0.948,
+    "full_strict": 0.704,
+    "full_word_overlap": 0.9912,
+    "full_returned": 0.98,
+    "short_match": 0.978,
+    "short_strict": 0.968,
+    "short_word_overlap": 0.9935,
+    "short_returned": 0.98,
+    "both_match": 0.937
+   },
+   "segment": {
+    "answerable": {
+     "n": 915,
+     "full_match": 0.9574,
+     "full_strict": 0.7246,
+     "full_word_overlap": 0.9937,
+     "full_returned": 0.9978,
+     "short_match": 0.9792,
+     "short_strict": 0.9727,
+     "short_word_overlap": 0.9942,
+     "short_returned": 0.9978,
+     "both_match": 0.9464
+    },
+    "beyond_2k": {
+     "n": 67,
+     "full_match": 0.806,
+     "full_strict": 0.3433,
+     "full_word_overlap": 0.9545,
+     "full_returned": 1.0,
+     "short_match": 0.9552,
+     "short_strict": 0.8955,
+     "short_word_overlap": 0.9821,
+     "short_returned": 1.0,
+     "both_match": 0.791
+    },
+    "no_case_name": {
+     "n": 18,
+     "full_match": 1.0,
+     "full_strict": 1.0,
+     "full_word_overlap": 1.0,
+     "full_returned": 0.0,
+     "short_match": 1.0,
+     "short_strict": 1.0,
+     "short_word_overlap": 1.0,
+     "short_returned": 0.0,
+     "both_match": 1.0
+    }
+   },
+   "stratum": {
+    "bankruptcy": {
+     "n": 150,
+     "full_match": 0.9,
+     "full_strict": 0.7867,
+     "full_word_overlap": 0.983,
+     "full_returned": 0.9933,
+     "short_match": 0.98,
+     "short_strict": 0.98,
+     "short_word_overlap": 0.9986,
+     "short_returned": 0.9933,
+     "both_match": 0.8933
+    },
+    "general": {
+     "n": 325,
+     "full_match": 0.9692,
+     "full_strict": 0.7415,
+     "full_word_overlap": 0.9976,
+     "full_returned": 1.0,
+     "short_match": 0.9846,
+     "short_strict": 0.9785,
+     "short_word_overlap": 0.9971,
+     "short_returned": 1.0,
+     "both_match": 0.96
+    },
+    "in_re_or_consolidated": {
+     "n": 125,
+     "full_match": 0.936,
+     "full_strict": 0.576,
+     "full_word_overlap": 0.9867,
+     "full_returned": 1.0,
+     "short_match": 0.968,
+     "short_strict": 0.952,
+     "short_word_overlap": 0.9909,
+     "short_returned": 1.0,
+     "both_match": 0.912
+    },
+    "long_caption": {
+     "n": 125,
+     "full_match": 0.92,
+     "full_strict": 0.496,
+     "full_word_overlap": 0.9918,
+     "full_returned": 1.0,
+     "short_match": 0.984,
+     "short_strict": 0.968,
+     "short_word_overlap": 0.9938,
+     "short_returned": 1.0,
+     "both_match": 0.912
+    },
+    "name_unchanged": {
+     "n": 125,
+     "full_match": 0.944,
+     "full_strict": 0.616,
+     "full_word_overlap": 0.9784,
+     "full_returned": 0.848,
+     "short_match": 0.96,
+     "short_strict": 0.936,
+     "short_word_overlap": 0.9791,
+     "short_returned": 0.848,
+     "both_match": 0.936
+    },
+    "social_security": {
+     "n": 150,
+     "full_match": 0.9867,
+     "full_strict": 0.8933,
+     "full_word_overlap": 0.9991,
+     "full_returned": 1.0,
+     "short_match": 0.98,
+     "short_strict": 0.9733,
+     "short_word_overlap": 0.9945,
+     "short_returned": 1.0,
+     "both_match": 0.9733
+    }
+   },
+   "doc_type": {
+    "judgment": {
+     "n": 42,
+     "full_match": 0.9286,
+     "full_strict": 0.6429,
+     "full_word_overlap": 0.9912,
+     "full_returned": 1.0,
+     "short_match": 0.9762,
+     "short_strict": 0.9762,
+     "short_word_overlap": 0.9966,
+     "short_returned": 1.0,
+     "both_match": 0.9286
+    },
+    "letter from the court": {
+     "n": 1,
+     "full_match": 1.0,
+     "full_strict": 1.0,
+     "full_word_overlap": 1.0,
+     "full_returned": 1.0,
+     "short_match": 1.0,
+     "short_strict": 1.0,
+     "short_word_overlap": 1.0,
+     "short_returned": 1.0,
+     "both_match": 1.0
+    },
+    "letter to the court": {
+     "n": 10,
+     "full_match": 0.9,
+     "full_strict": 0.9,
+     "full_word_overlap": 0.9971,
+     "full_returned": 0.7,
+     "short_match": 0.9,
+     "short_strict": 0.9,
+     "short_word_overlap": 0.9667,
+     "short_returned": 0.7,
+     "both_match": 0.8
+    },
+    "minutes": {
+     "n": 7,
+     "full_match": 1.0,
+     "full_strict": 0.7143,
+     "full_word_overlap": 1.0,
+     "full_returned": 0.8571,
+     "short_match": 1.0,
+     "short_strict": 1.0,
+     "short_word_overlap": 1.0,
+     "short_returned": 0.8571,
+     "both_match": 1.0
+    },
+    "opinion": {
+     "n": 413,
+     "full_match": 0.9467,
+     "full_strict": 0.7191,
+     "full_word_overlap": 0.9919,
+     "full_returned": 0.9952,
+     "short_match": 0.9685,
+     "short_strict": 0.9613,
+     "short_word_overlap": 0.992,
+     "short_returned": 0.9952,
+     "both_match": 0.9274
+    },
+    "order": {
+     "n": 314,
+     "full_match": 0.9395,
+     "full_strict": 0.6465,
+     "full_word_overlap": 0.9909,
+     "full_returned": 0.9873,
+     "short_match": 0.9809,
+     "short_strict": 0.9618,
+     "short_word_overlap": 0.9935,
+     "short_returned": 0.9873,
+     "both_match": 0.9331
+    },
+    "other": {
+     "n": 58,
+     "full_match": 0.8793,
+     "full_strict": 0.5517,
+     "full_word_overlap": 0.9618,
+     "full_returned": 1.0,
+     "short_match": 0.9828,
+     "short_strict": 0.9828,
+     "short_word_overlap": 0.9885,
+     "short_returned": 1.0,
+     "both_match": 0.8793
+    },
+    "report and recommendation": {
+     "n": 118,
+     "full_match": 1.0,
+     "full_strict": 0.839,
+     "full_word_overlap": 1.0,
+     "full_returned": 1.0,
+     "short_match": 1.0,
+     "short_strict": 0.9915,
+     "short_word_overlap": 1.0,
+     "short_returned": 1.0,
+     "both_match": 1.0
+    },
+    "standing order": {
+     "n": 37,
+     "full_match": 1.0,
+     "full_strict": 0.8378,
+     "full_word_overlap": 1.0,
+     "full_returned": 0.7297,
+     "short_match": 1.0,
+     "short_strict": 1.0,
+     "short_word_overlap": 1.0,
+     "short_returned": 0.7297,
+     "both_match": 1.0
+    }
+   },
+   "missing_predictions": 2
+  }
+ }
+}

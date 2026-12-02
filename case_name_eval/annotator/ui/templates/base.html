@@ -23,6 +23,11 @@
         No model majority <span class="badge {{ 'badge-indigo' if stats.disputed.todo else 'badge-green' }}">{{ stats.disputed.todo }} to confirm</span>
       </a>
       {% endif %}
+      {% if stats.checks.total %}
+      <a class="nav-link {% if page == 'check' %}active{% endif %}" href="/check">
+        Gold to re-check <span class="badge {{ 'badge-indigo' if stats.checks.todo else 'badge-green' }}">{{ stats.checks.todo }} to check</span>
+      </a>
+      {% endif %}
       <a class="nav-link {% if page == 'list' %}active{% endif %}" href="/?{{ query }}">All records</a>
       <div class="nav-right">
         <span class="small muted">{{ stats.complete }} of {{ stats.total }} records have both names accepted</span>

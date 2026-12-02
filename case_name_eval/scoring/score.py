@@ -2,6 +2,7 @@
 
     python3 score.py --production                      # names on the clusters today
     python3 score.py --predictions preds.jsonl --name my-model
+    python3 score.py --predictions preds.jsonl --name my-model --split validation
 
 A predictions file has one JSON object per line: `cluster_id`,
 `case_name_full`, `case_name`. `--production` reads the names stored on the
@@ -134,6 +135,9 @@ def main() -> None:
     source.add_argument("--production", action="store_true")
     source.add_argument("--predictions")
     parser.add_argument("--name", help="label for the results file")
+    parser.add_argument(
+        "--split", choices=("validation", "test"), help="score one split only"
+    )
     args = parser.parse_args()
 
     name = args.name or (
@@ -141,6 +145,8 @@ def main() -> None:
     )
     preds = load_production() if args.production else load_predictions(args.predictions)
     gold = load_gold()
+    if args.split:
+        gold = {args.split: gold[args.split]}
 
     report = {"name": name, "splits": {}}
     for split, records in gold.items():
@@ -153,6 +159,7 @@ def main() -> None:
                     "stratum": g["stratum"],
                     "doc_type": g["doc_type"],
                     "segment": segment(g),
+                    "predicted": g["cluster_id"] in preds,
                     "full": score_one(p.get("case_name_full"), g["case_name_full"]),
                     "short": score_one(p.get("case_name"), g["case_name"]),
                 }

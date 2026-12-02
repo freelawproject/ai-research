@@ -84,6 +84,7 @@ class LabelIn(BaseModel):
     flags: list[str] = []
     notes: str = Field(default="", max_length=5000)
     status: str = "reviewed"
+    check: bool = False  # saved from the "Gold to re-check" tab
     split: str = ""
     stratum: str = ""
     doc_type: str = ""
@@ -164,6 +165,10 @@ def progress(conn) -> dict:
         store.LATEST_VOTES,
     ).fetchone()
     out["disputed"] = {"total": disputed, "todo": disputed_todo}
+    checks, checks_todo = conn.execute(
+        "SELECT count(*), coalesce(sum(checked_at IS NULL), 0) FROM gold_checks"
+    ).fetchone()
+    out["checks"] = {"total": checks, "todo": checks_todo}
     out["complete"] = conn.execute(
         """
         SELECT count(*) FROM (
@@ -297,8 +302,53 @@ def review_start(request: Request, field: str):
     return RedirectResponse(f"/review/{field}/{cluster_id}?{filters.query()}")
 
 
+def check_queue(conn) -> list[dict]:
+    """The gold values put up for a second look, in sample order."""
+    return [
+        dict(r)
+        for r in conn.execute(
+            """
+            SELECT c.* FROM gold_checks c JOIN records r USING (cluster_id)
+            ORDER BY r.position, c.field
+            """
+        )
+    ]
+
+
+def check_url(item: dict | None) -> str | None:
+    return f"/check/{item['field']}/{item['cluster_id']}" if item else None
+
+
+def next_check(queue: list[dict], field: str, cluster_id: int) -> dict | None:
+    """The next unchecked item after this one, wrapping to the start."""
+    keys = [(c["field"], c["cluster_id"]) for c in queue]
+    at = keys.index((field, cluster_id)) if (field, cluster_id) in keys else -1
+    for item in queue[at + 1 :] + queue[: max(at, 0)]:
+        if item["checked_at"] is None:
+            return item
+    return None
+
+
+@app.get("/check")
+def check_start():
+    """Jump to the first gold value still to re-check."""
+    with store.session() as conn:
+        queue = check_queue(conn)
+    first = next((c for c in queue if c["checked_at"] is None), queue[0] if queue else None)
+    return RedirectResponse(check_url(first) or "/")
+
+
+@app.get("/check/{field}/{cluster_id}", response_class=HTMLResponse)
+def check_review(request: Request, field: str, cluster_id: int):
+    return review_page(request, field, cluster_id, checking=True)
+
+
 @app.get("/review/{field}/{cluster_id}", response_class=HTMLResponse)
 def review(request: Request, field: str, cluster_id: int):
+    return review_page(request, field, cluster_id, checking=False)
+
+
+def review_page(request: Request, field: str, cluster_id: int, checking: bool):
     check_field(field)
     filters = read_filters(request)
     with store.session() as conn:
@@ -326,19 +376,44 @@ def review(request: Request, field: str, cluster_id: int):
             (cluster_id, field),
         ).fetchone()
         position = record["position"]
-        prev_id = neighbour(conn, field, filters, position, -1, pending_only=False)
-        next_id = neighbour(conn, field, filters, position, 1, pending_only=False)
+        check = None
+        if checking:
+            queue = check_queue(conn)
+            keys = [(c["field"], c["cluster_id"]) for c in queue]
+            if (field, cluster_id) not in keys:
+                raise HTTPException(404, "This field is not in the re-check list")
+            at = keys.index((field, cluster_id))
+            check = {**queue[at], "number": at + 1, "of": len(queue)}
+            prev_url = check_url(queue[at - 1]) if at else None
+            next_url = check_url(queue[at + 1]) if at + 1 < len(queue) else None
+        else:
+            prev_id = neighbour(conn, field, filters, position, -1, pending_only=False)
+            next_id = neighbour(conn, field, filters, position, 1, pending_only=False)
+            base = f"/review/{field}/"
+            prev_url = f"{base}{prev_id}?{filters.query()}" if prev_id else None
+            next_url = f"{base}{next_id}?{filters.query()}" if next_id else None
         stats = progress(conn)
 
     label = labels.get(field)
     column = "case_name_full" if field == "full" else "case_name"
     full_label = labels.get("full")
     limit = store.MODEL_INPUT_CHARS
+    offered = candidates(field, record, pre, others, hold)
+    if check:
+        gold = label["value"] if label else ""
+        offered.append(
+            {
+                "source": check["model_source"],
+                "value": check["model_value"],
+                "words": mark_differences(check["model_value"], gold),
+            }
+        )
     return templates.TemplateResponse(
         request,
         "review.html",
         {
-            "page": field,
+            "page": "check" if check else field,
+            "check": check,
             "field": field,
             "title": FIELD_TITLES[field],
             "r": record,
@@ -348,7 +423,7 @@ def review(request: Request, field: str, cluster_id: int):
             if label
             else default_flags(field, pre),
             "start": label["value"] if label else (pre[column] if pre else ""),
-            "candidates": candidates(field, record, pre, others, hold),
+            "candidates": offered,
             "hold": hold,
             # The short-name flow shows which full caption the short name belongs to.
             "full_value": full_label["value"]
@@ -361,8 +436,8 @@ def review(request: Request, field: str, cluster_id: int):
             "flags": {k: store.FLAGS[k] for k in FIELD_FLAGS[field]},
             "filters": filters,
             "query": filters.query(),
-            "prev_id": prev_id,
-            "next_id": next_id,
+            "prev_url": prev_url,
+            "next_url": next_url,
             "stats": stats,
         },
     )
@@ -446,7 +521,15 @@ def save(field: str, cluster_id: int, body: LabelIn):
                 "DELETE FROM review_holds WHERE cluster_id = ? AND field = ?",
                 (cluster_id, field),
             )
+        if body.check and body.status == "reviewed":
+            conn.execute(
+                "UPDATE gold_checks SET checked_at = ? WHERE cluster_id = ? AND field = ?",
+                (store.now(), cluster_id, field),
+            )
         conn.commit()
+        if body.check:
+            upcoming = next_check(check_queue(conn), field, cluster_id)
+            return {"ok": True, "next_url": check_url(upcoming) or "/"}
         next_id = neighbour(conn, field, filters, record["position"], 1)
         if next_id is None:
             next_id = neighbour(conn, field, filters, -1, 1)

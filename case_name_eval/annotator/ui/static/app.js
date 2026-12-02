@@ -106,6 +106,7 @@ async function saveLabel(config, status) {
     flags: [...document.querySelectorAll("input[name=flag]:checked")].map((box) => box.value),
     notes: document.getElementById("notes").value,
     status: status,
+    check: Boolean(config.check),
     split: config.filters.split,
     stratum: config.filters.stratum,
     doc_type: config.filters.doc_type,
@@ -126,6 +127,7 @@ async function saveLabel(config, status) {
     showError(typeof data.detail === "string" ? data.detail : "The save was rejected.");
     return;
   }
+  if (data.next_url) { location.href = data.next_url; return; }
   location.href = data.next_id
     ? "/review/" + config.field + "/" + data.next_id + "?" + config.query
     : "/?" + config.query;

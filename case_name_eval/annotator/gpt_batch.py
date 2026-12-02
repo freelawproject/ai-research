@@ -36,6 +36,13 @@ import store
 
 MODEL = "gpt-6.2-sol"
 SOURCE = store.SECOND_MODEL
+# Answers collected after the gold set was finished, for scoring only. They are
+# kept under their own name so they never confirm or replace a gold value.
+SCORING_SOURCE = SOURCE + " (scoring only)"
+REST = "validation_rest"
+# Every validation record, answered again for scoring. The answers go to
+# ../data/candidates/, not to the label store.
+REFERENCE = "validation"
 REASONING_EFFORT = "medium"
 MAX_COMPLETION_TOKENS = 6000  # includes reasoning tokens
 TERMINAL = ("completed", "failed", "expired", "cancelled")
@@ -56,7 +63,7 @@ Rules for the answer:
 """
 WIDE_NOTE = (
     " In this run the text is longer than usual: wherever the guidelines say"
-    " 2,000 characters, read 8,000."
+    " 2,000 characters, read {window:,}."
 )
 
 SCHEMA = {
@@ -108,6 +115,31 @@ def wide_ids() -> set[int]:
 
 def select(conn, kind: str) -> list[dict]:
     """The records for one --select kind, as {cluster_id, text}."""
+    if kind == REFERENCE:
+        return [
+            {"cluster_id": r["cluster_id"], "text": r["plain_text"]}
+            for r in conn.execute(
+                "SELECT cluster_id, plain_text FROM records "
+                "WHERE split = 'validation' ORDER BY position"
+            )
+        ]
+    if kind == REST:
+        # Validation records Sol never answered from the first 2,000 characters.
+        return [
+            {"cluster_id": r["cluster_id"], "text": r["llm_input"]}
+            for r in conn.execute(
+                """
+                SELECT cluster_id, llm_input FROM records
+                WHERE split = 'validation' AND cluster_id NOT IN (
+                    SELECT cluster_id FROM suggestions
+                    WHERE source IN (?, ?) AND note NOT LIKE '8,000-character window.%'
+                    UNION SELECT cluster_id FROM suggestions_2k WHERE source = ?
+                )
+                ORDER BY position
+                """,
+                (SOURCE, SCORING_SOURCE, SOURCE),
+            )
+        ]
     wide = wide_ids()
     answered = {
         r["cluster_id"]
@@ -151,15 +183,26 @@ def select(conn, kind: str) -> list[dict]:
     return picked
 
 
-def cmd_export(args) -> None:
-    conn = store.connect()
-    wide = args.select == "wide"
-    window = store.WIDE_WINDOW_CHARS if wide else store.MODEL_INPUT_CHARS
-    system = (
-        INSTRUCTIONS.format(window=window, wide_note=WIDE_NOTE if wide else "")
+def system_prompt(window: int) -> str:
+    """The instructions and today's annotation guidelines, for one text length."""
+    longer = window != store.MODEL_INPUT_CHARS
+    return (
+        INSTRUCTIONS.format(
+            window=window, wide_note=WIDE_NOTE.format(window=window) if longer else ""
+        )
         + GUIDELINES.read_text()
     )
+
+
+def cmd_export(args) -> None:
+    conn = store.connect()
+    window = store.WIDE_WINDOW_CHARS if args.select == "wide" else store.MODEL_INPUT_CHARS
+    if args.select == REFERENCE and args.chars:
+        window = args.chars
+    system = system_prompt(window)
     rows = select(conn, args.select)
+    if args.select == REFERENCE:
+        rows = [{**r, "text": r["text"][:window]} for r in rows]
     path = run_dir(args.run) / "requests.jsonl"
     with open(path, "w") as out:
         for r in rows:
@@ -265,6 +308,71 @@ def cmd_wait(args) -> None:
         time.sleep(args.every)
 
 
+def write_reference(folder: Path, meta: dict) -> None:
+    """Write a scoring run's answers to ../data/candidates/sol_<window>.jsonl."""
+    out_path = store.DATA_DIR / "candidates" / f"sol_{meta['window']}.jsonl"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    written, problems = 0, []
+    output = folder / "output.jsonl"
+    with out_path.open("w", encoding="utf-8") as out:
+        for line in output.read_text().splitlines() if output.exists() else []:
+            item = json.loads(line)
+            body = (item.get("response") or {}).get("body") or {}
+            choice = (body.get("choices") or [{}])[0]
+            try:
+                answer = json.loads(choice["message"]["content"])
+            except (KeyError, TypeError, json.JSONDecodeError):
+                problems.append(
+                    (item["custom_id"], choice.get("finish_reason") or item.get("error"))
+                )
+                continue
+            row = {
+                "cluster_id": int(item["custom_id"]),
+                "model": MODEL,
+                **answer,
+                "usage": body.get("usage"),
+            }
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+            written += 1
+    print(f"{written} of {meta['requests']} answers -> {out_path}")
+    if problems:
+        print(f"{len(problems)} without a usable answer: {problems[:10]}")
+
+
+def cmd_retry(args) -> None:
+    """Ask again, one direct call each, for a scoring run's records without an answer."""
+    meta = read_meta(args.run)
+    if meta.get("select") != REFERENCE:
+        raise SystemExit("retry is for --select validation runs.")
+    out_path = store.DATA_DIR / "candidates" / f"sol_{meta['window']}.jsonl"
+    with out_path.open(encoding="utf-8") as lines:
+        have = {json.loads(line)["cluster_id"] for line in lines}
+    c = client()
+    with (run_dir(args.run) / "requests.jsonl").open(encoding="utf-8") as requests, (
+        out_path.open("a", encoding="utf-8")
+    ) as out:
+        for line in requests:
+            request = json.loads(line)
+            cluster_id = int(request["custom_id"])
+            if cluster_id in have:
+                continue
+            try:
+                reply = c.chat.completions.create(**request["body"])
+                choice = reply.choices[0]
+                answer = json.loads(choice.message.content)
+            except Exception as e:  # a refusal or an unreadable reply is reported, not raised
+                print(f"{cluster_id}: no answer ({type(e).__name__}: {str(e)[:120]})")
+                continue
+            row = {
+                "cluster_id": cluster_id,
+                "model": MODEL,
+                **answer,
+                "usage": reply.usage.model_dump() if reply.usage else None,
+            }
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+            print(f"{cluster_id}: answered")
+
+
 def cmd_fetch(args) -> None:
     c = client()
     meta = refresh(c, args.run)
@@ -278,8 +386,12 @@ def cmd_fetch(args) -> None:
         if meta.get(key):
             (folder / name).write_bytes(c.files.content(meta[key]).read())
 
+    if meta.get("select") == REFERENCE:
+        write_reference(folder, meta)
+        return
     conn = store.connect()
     note_prefix = "8,000-character window. " if meta.get("select") == "wide" else ""
+    source = SCORING_SOURCE if meta.get("select") == REST else SOURCE
     loaded, problems, tokens = 0, [], {"prompt": 0, "completion": 0}
     output = folder / "output.jsonl"
     for line in output.read_text().splitlines() if output.exists() else []:
@@ -308,7 +420,7 @@ def cmd_fetch(args) -> None:
             """,
             (
                 cluster_id,
-                SOURCE,
+                source,
                 full,
                 short,
                 note_prefix + answer.get("notes", ""),
@@ -317,7 +429,7 @@ def cmd_fetch(args) -> None:
         )
         loaded += 1
     conn.commit()
-    print(f"Loaded {loaded} of {meta['requests']} as {SOURCE!r}.")
+    print(f"Loaded {loaded} of {meta['requests']} as {source!r}.")
     print(f"Tokens: {tokens['prompt']:,} prompt, {tokens['completion']:,} completion.")
     if problems:
         print(f"{len(problems)} without a usable answer: {problems[:10]}")
@@ -327,10 +439,13 @@ def cmd_fetch(args) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "command", choices=["export", "submit", "status", "wait", "fetch"]
+        "command", choices=["export", "submit", "status", "wait", "fetch", "retry"]
     )
     parser.add_argument("--run", required=True)
-    parser.add_argument("--select", choices=["full", "short", "wide"], default="full")
+    parser.add_argument("--select", choices=["full", "short", "wide", REST, REFERENCE], default="full")
+    parser.add_argument(
+        "--chars", type=int, help=f"text length for --select {REFERENCE}"
+    )
     parser.add_argument(
         "--every", type=int, default=120, help="seconds between polls for `wait`"
     )
@@ -341,6 +456,7 @@ def main() -> None:
         "status": cmd_status,
         "wait": cmd_wait,
         "fetch": cmd_fetch,
+        "retry": cmd_retry,
     }[args.command](args)
 
 

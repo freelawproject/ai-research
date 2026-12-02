@@ -14,8 +14,9 @@
   {% if pre and pre.window == 8000 %}<span class="badge badge-orange">Names read from the first 8,000 characters</span>{% endif %}
   <a class="small" href="https://www.courtlistener.com/opinion/{{ r.cluster_id }}/decision/" target="_blank" rel="noopener">Cluster {{ r.cluster_id }} on CourtListener</a>
   <span class="record-nav">
-    {% if prev_id %}<a class="btn-outline" id="prev" href="/review/{{ field }}/{{ prev_id }}?{{ query }}">Previous <kbd>k</kbd></a>{% endif %}
-    {% if next_id %}<a class="btn-outline" id="next" href="/review/{{ field }}/{{ next_id }}?{{ query }}">Next <kbd>j</kbd></a>{% endif %}
+    {% if check %}<span class="small muted">Re-check {{ check.number }} of {{ check.of }}</span>{% endif %}
+    {% if prev_url %}<a class="btn-outline" id="prev" href="{{ prev_url }}">Previous <kbd>k</kbd></a>{% endif %}
+    {% if next_url %}<a class="btn-outline" id="next" href="{{ next_url }}">Next <kbd>j</kbd></a>{% endif %}
   </span>
 </div>
 
@@ -33,6 +34,16 @@
   <section class="card pane" aria-label="Review">
     <h2>{{ 'Full caption' if field == 'full' else 'Short name' }}</h2>
     <div class="pane-scroll">
+      {% if check %}
+      <div class="why" role="note">
+        <strong>Why this gold {{ 'full caption' if field == 'full' else 'short name' }} is questioned
+          {% if check.checked_at %}(already re-checked){% endif %}</strong>
+        <div>{{ check.reason }}</div>
+        <div class="why-pair"><span>Gold now</span> {{ start or '(empty)' }}</div>
+        <div class="why-pair"><span>{{ check.model_source }}</span> {{ check.model_value or '(empty)' }}</div>
+        <div class="small">Accept keeps the value in the field. To change the gold value, edit the field or press the model's <em>Use</em> button, then accept.</div>
+      </div>
+      {% endif %}
       {% if hold %}
       <div class="why" role="note">
         <strong>Why this is back in your queue</strong>
@@ -123,6 +134,7 @@
 <script>
   initReview({
     field: {{ field | tojson }},
+    check: {{ 'true' if check else 'false' }},
     clusterId: {{ r.cluster_id }},
     filters: {{ filters.model_dump() | tojson }},
     query: {{ query | tojson }}

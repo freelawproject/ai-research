@@ -1,0 +1,18 @@
+{
+ "opinion": {
+  "records": 885,
+  "full_match": 0.947,
+  "full_strict": 0.862,
+  "short_match": 0.784,
+  "short_strict": 0.773,
+  "both_match": 0.742
+ },
+ "not opinion": {
+  "records": 115,
+  "full_match": 0.913,
+  "full_strict": 0.8,
+  "short_match": 0.826,
+  "short_strict": 0.8,
+  "both_match": 0.783
+ }
+}

@@ -152,6 +152,18 @@ conda run -n citator uv run --no-project --with boto3 python opus_batch.py retry
 `opus_batch.py select` picks its records from the 2,000-character answers, so
 those must be loaded first.
 
+## Extraction-model trial (stopped after five records)
+
+```bash
+cd extraction_model
+python3 make_requests.py --design sides          # also: direct, parties
+uv run --no-project --with "httpx>=0.27" python run_clairic.py run \
+    --name sides_5 --requests ../data/extraction_model/requests/sides_4000.jsonl --limit 5
+```
+
+Needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment.
+The result is in the readme under "Extraction-model trial".
+
 ## 4. Replay the production call
 
 `prod_replay/replay_prod.py` sends the production request and records the raw

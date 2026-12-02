@@ -1,0 +1,55 @@
+{
+  "version": "fields_v2",
+  "purpose": "Extract the case name of a federal district or bankruptcy court document from the start of its text.",
+  "designs": {
+    "direct": {
+      "description": "Ask for the two names as two text fields.",
+      "fields": {
+        "case_name_full": {
+          "type": "text",
+          "instructions": "Full case name from the caption: all parties on both sides, joined by 'v.'. No court, docket number or role labels."
+        },
+        "case_name": {
+          "type": "text",
+          "instructions": "Short case name from the caption, such as 'Crawford v. Patterson' or 'In re Patterson'."
+        }
+      }
+    },
+    "parties": {
+      "description": "Ask for the caption's parts, line by line; the names are put together by rule afterwards.",
+      "fields": {
+        "matter_title": {
+          "type": "text",
+          "instructions": "The 'In re' or 'In the Matter of' line of the caption."
+        },
+        "first_side": {
+          "type": "list",
+          "items": "text",
+          "instructions": "Every caption line naming a party before 'v.' (plaintiffs, petitioners), one item per line, including name continuations and titles."
+        },
+        "second_side": {
+          "type": "list",
+          "items": "text",
+          "instructions": "Every caption line naming a party after 'v.' (defendants, respondents), one item per line, including name continuations and titles."
+        }
+      }
+    },
+    "sides": {
+      "description": "One text field per side of the caption; the names are put together by rule afterwards.",
+      "fields": {
+        "matter_title": {
+          "type": "text",
+          "instructions": "The 'In re' or 'In the Matter of' line of the caption."
+        },
+        "first_side": {
+          "type": "text",
+          "instructions": "The whole first side of the caption, before 'v.': every plaintiff or petitioner with titles, as printed."
+        },
+        "second_side": {
+          "type": "text",
+          "instructions": "The whole second side of the caption, after 'v.': every defendant or respondent with titles, as printed."
+        }
+      }
+    }
+  }
+}

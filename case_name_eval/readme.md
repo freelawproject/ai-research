@@ -41,6 +41,7 @@ copies it into `data/`; the paths below are relative to
 | `prod_replay/` | `gpt-4o-mini` replies to the production call |
 | `scores/` | Per-record scores for each scored model |
 | `decision_model/` | Requests and replies of the opinion-or-not runs |
+| `extraction_model/` | Requests and replies of the extraction-model trial |
 
 Each line of a gold file is one record:
 
@@ -400,6 +401,49 @@ Cost of all runs: under $1.50 for the three decision models across both
 passes (about 12 million input tokens), plus one Opus batch of 745,000 input
 and 92,000 output tokens.
 
+## Extraction-model trial
+
+**An extraction model does not work for this task.** Clairic, a "System One"
+extraction model, was tried on opinion records on 2026-12-01 and stopped after
+five records.
+
+An extraction model does not write text. It copies pieces of the document into
+named fields. The trial sent the first 4,000 characters of an opinion and
+asked for the caption in three ways (`extraction_model/fields_v2.json`):
+
+| Design | Fields | Result |
+|---|---|---|
+| Direct | The full caption and the short name, as two text fields | 1 record. The full caption stopped at "v." and held one side only. The short name was a party name copied from the body, with no "v.". |
+| Parties | A list of parties for each side | 1 record. One item per side, each cut at the first line break. About six times the cost of text fields. |
+| Sides | One text field per side, plus the "In re" line; a rule joins them | 5 records, below. The best of the three. |
+
+Sides design, five opinion records. "Usable" means the gold full caption can be
+rebuilt from the fields by removing caption box characters, fixing
+capitalization and joining the sides with "v.".
+
+| Record | What came back | Usable |
+|---|---|---|
+| Social security case; the plaintiff's surname sits on its own line after an empty line | First side lost the surname ("Ramon Manuel Rodríguez", gold "… Rodríguez Jimenez"). Second side complete. | No |
+| Foreclosure with six defendants | First side complete. Second side held the first defendant only. | No |
+| Bankruptcy, "In re: Amber Saenz" | The debtor's name came back in all three fields, without "In re". | Only if the rule guesses "In re" |
+| Social security case, one party per side | Both sides complete. | Yes |
+| Two parties per side, joined by "and" | Both sides complete. | Yes |
+
+Two of five full captions are usable, and a third needs a guess. Production
+matches gold on four of the same five records, and on 77% of the 1,754
+sampled opinion records.
+
+Why the approach fails:
+
+- **A field is one unbroken piece of text.** A caption is laid out in lines and columns. A name split by an empty line is cut, and a list of defendants spread over several lines returns its first entry.
+- **The short name is not in the document.** `Jimenez v. Bisignano` appears nowhere in the text, so it cannot be copied. A rule would have to pick the first party on each side and its surname, which is the hard part of the task.
+- **The fields cannot say what kind of caption it is.** For an "In re" caption the same name fills every field.
+- **It is not cheaper.** The model makes 9 to 24 passes over the document per request and bills each one: 3,500 to 6,400 input tokens for a document of about 1,000 tokens.
+
+The trial cost about $0.02 (85,000 billed tokens, 9 requests). Five records is
+a small sample; the failures are structural, so a larger run was not made.
+Requests and replies are in `extraction_model/` on S3.
+
 ## Limits
 
 - **The gold favors the sources that built it.** 1,437 full captions were accepted because Opus and production agreed, and no reviewer read them. A shared mistake would be counted as correct.
@@ -416,6 +460,7 @@ and 92,000 output tokens.
 - **Short names are the gap.** Any model that returns a correct short name beats production. The docket name alone matches the gold short name on 42% of sampled validation records.
 - **Three fixes are independent of the model:** require the short name in the response schema, raise the 300-token output limit, and widen the input. In the sample, 156 of 2,000 captions sit beyond 2,000 characters.
 - **Bankruptcy lawsuits need a prompt rule.** Production matches gold on 8 of 74 validation captions that hold a lawsuit inside a bankruptcy, against 69 of 75 plain "In re" captions.
+- **An extraction model is not an option.** A model that only copies text cannot rebuild a caption laid out over several lines or write the short name; see "Extraction-model trial".
 - **Dependence on an external model remains.** A retirement, a price change or a silent update forces a new run of this evaluation.
 
 ## Files
@@ -432,6 +477,7 @@ Code and documentation in this folder. The data paths are listed under "Where th
 | `scoring/score_opinion.py` | Scores opinion-or-not answers against the gold class |
 | `results/opinion_models.json` | Opinion-or-not scores of each model, by split |
 | `decision_model/` | Opinion-or-not question, decision-model runner and the Opus batch script |
+| `extraction_model/` | Extraction-model trial: field designs, request builder and runner |
 | `annotator/` | Review app, label store scripts and `check_gold.py` |
 | `sampling/` | Replica queries |
 | `prod_replay/` | Production call replay |

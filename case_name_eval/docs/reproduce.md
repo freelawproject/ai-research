@@ -101,6 +101,7 @@ uv run python export_gold.py                # ../data/gold/{validation,test}.jso
 - **Re-running a `gpt_batch.py export`** under a new `--run` name retries only the records without an answer.
 - **Opinion or not:** the "Opinion or not" tab confirms whether each record is an opinion. It starts from a guess based on the heading type and shows that type and the document's length. Keys `1` opinion, `2` not opinion, `d` confirms. The document-type filter on "All records" narrows the queue to one heading type.
 - **Opinion class:** a record's class is the majority answer of the models that read it (three decision models on 8,000 characters; Opus on 2,000 characters for 434 records). The "No model majority" tab holds the records tied two to two. It lists every model's answer, probability and document kind. "Agree" on a row picks that answer; `1` / `2` pick a value and `d` confirms. Nothing is picked in advance. A person's label goes to `doc_type_labels` and overrides the majority.
+- **Gold re-check:** the "Gold to re-check" tab lists gold values questioned after a model run, each with the reason and the model's answer beside the gold value. `d` accepts the value in the field, so an unchanged field keeps the gold value; the model's "Use" button or an edit changes it. `python gold_checks.py load --file LIST.json --answers PREDICTIONS.jsonl --source NAME` (in `annotator/`) fills the tab and changes no label.
 - **Review keys:** `d` accept and next, `x` no case name, `s` skip, `j` / `k` next / previous, `e` edit, `1`–`9` take a source's value. In the field, Cmd+Enter accepts and Esc leaves it.
 
 **Store.** `data/annotations.db` (on S3 as `annotations.db`) keeps each kind of value in its own table:
@@ -113,6 +114,7 @@ uv run python export_gold.py                # ../data/gold/{validation,test}.jso
 | `field_labels` | The accepted value of each name, with status `auto`, `reviewed` or `skipped` |
 | `doc_type_labels` | Whether a person confirmed the record as `opinion` or `not opinion`. `records.doc_type` keeps the finer type from the heading rules. |
 | `opinion_votes` | Each model's opinion-or-not answer, one row per record and source |
+| `gold_checks` | Gold values put up for a second look: reason, the model's answer, and when a person re-checked it |
 | `review_holds` | Fields put back in the review queue, with the reason |
 
 The store is copied to `data/backups/` each time the app starts.
@@ -187,3 +189,77 @@ A predictions file has one JSON object per line: `cluster_id`,
 `case_name_full`, `case_name`. The summary goes to `results/<name>.json` and
 the per-record scores to `data/scores/<name>_records.jsonl`. Run
 `./sync_data.sh push` afterwards to store the scores on S3.
+
+## 6. Compare replacement models
+
+Every run uses the validation split. Answers go to
+`data/candidates/<name>.jsonl`; `<name>` holds the model, the instructions and
+the text length, such as `luna_guidelines_4000`.
+
+```bash
+# Low-cost models, one request at a time (Bedrock; aws sso login --profile dev-env)
+cd prod_replay
+uv run --no-project --with boto3 --with openai python run_candidates.py \
+    --model luna --chars 4000 --limit 1000 --workers 8                 # production prompt
+uv run --no-project --with boto3 --with openai python run_candidates.py \
+    --model luna --chars 4000 --prompt guidelines --limit 1000 --workers 8
+
+# GPT-6.2 Sol with the guideline instructions (OpenAI batch)
+cd ../annotator
+conda run -n citator uv run python gpt_batch.py export --run sol_validation_4000 --select validation --chars 4000
+conda run -n citator uv run python gpt_batch.py submit --run sol_validation_4000
+conda run -n citator uv run python gpt_batch.py wait   --run sol_validation_4000
+conda run -n citator uv run python gpt_batch.py fetch  --run sol_validation_4000
+conda run -n citator uv run python gpt_batch.py retry  --run sol_validation_4000   # unanswered records
+
+# Claude Opus 5 with the same instructions (Bedrock batch)
+conda run -n citator uv run --with boto3 python opus_names_batch.py select --chars 4000
+#   then: submit, status, fetch, retry
+
+# Score each run, then compare
+cd ../scoring
+python3 export_sources.py        # gold-building answers -> opus_building_2000, sol_building_2000
+python3 score.py --predictions ../data/candidates/luna_guidelines_4000.jsonl \
+    --name luna_guidelines_4000 --split validation
+python3 compare_models.py --names production luna_4000 luna_guidelines_4000 sol_4000 opus_4000
+python3 by_opinion.py --name luna_guidelines_4000 --chars 4000
+```
+
+- **Instructions.** `--prompt guidelines`, `gpt_batch.py` and `opus_names_batch.py` all send the same text: the answer rules in `gpt_batch.py` plus `annotation_guidelines.md` as it stands when the requests are built.
+- **Scoring runs do not touch the label store.** Their answers go to `data/candidates/` only.
+- **After a change to the gold**, run `export_gold.py`, then score every model again; `compare_models.py` reads the per-record scores.
+- **`by_opinion.py`** also writes the missed records, with the text the model read, to `data/scores/<name>_misses.jsonl`.
+
+## 7. Tune the instructions
+
+`run_candidates.py --prompt` picks the instructions. Each value writes its own
+answer file, `data/candidates/luna_<prompt>_4000.jsonl`.
+
+| `--prompt` | Instructions sent |
+|---|---|
+| `production` | The production prompt |
+| `guidelines` | The answer rules plus `annotation_guidelines.md` |
+| `guidelines_v2` | The same plus `prompts/checks_v2.md` (the working prompt) |
+| `guidelines_v3` | The same plus `prompts/checks_v3.md` |
+| `trim_v5` | The answer rules, `prompts/guidelines_model.md` and `prompts/checks_v2.md` |
+| `lean_v4` | `prompts/lean_v4.md` alone |
+
+```bash
+cd prod_replay
+# three runs of one prompt; --run 2 and 3 add _r2 and _r3 to the file name
+for r in 1 2 3; do
+  uv run --no-project --with boto3 --with openai python run_candidates.py \
+      --model luna --chars 4000 --prompt guidelines_v2 --limit 1000 --workers 8 --run $r
+done
+
+cd ../scoring
+for n in luna_guidelines_v2_4000 luna_guidelines_v2_4000_r2 luna_guidelines_v2_4000_r3; do
+  python3 score.py --predictions ../data/candidates/$n.jsonl --name $n --split validation
+done
+python3 average_runs.py --label v2 --names luna_guidelines_v2_4000 \
+    luna_guidelines_v2_4000_r2 luna_guidelines_v2_4000_r3      # ../results/average_v2.json
+```
+
+The model has no fixed temperature, so compare two prompts on the average of
+repeated runs. Examples added to a prompt are invented, never copied from a
+gold record.

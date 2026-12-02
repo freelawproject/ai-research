@@ -1,0 +1,91 @@
+{
+ "production": {
+  "all": {
+   "n": 1000,
+   "full_match": 0.729,
+   "full_strict": 0.648,
+   "full_char_ngram": 0.855,
+   "short_match": 0.068,
+   "short_strict": 0.053,
+   "short_char_ngram": 0.111,
+   "short_returned": 0.144
+  },
+  "answerable": {
+   "n": 897,
+   "full_match": 0.795,
+   "full_strict": 0.708,
+   "full_char_ngram": 0.909,
+   "short_match": 0.042,
+   "short_strict": 0.033,
+   "short_char_ngram": 0.072,
+   "short_returned": 0.09
+  },
+  "beyond_2k": {
+   "n": 89,
+   "full_match": 0.045,
+   "full_strict": 0.011,
+   "full_char_ngram": 0.309,
+   "short_match": 0.315,
+   "short_strict": 0.236,
+   "short_char_ngram": 0.5,
+   "short_returned": 0.573
+  },
+  "no_case_name": {
+   "n": 14,
+   "full_match": 0.857,
+   "full_strict": 0.857,
+   "full_char_ngram": 0.857,
+   "short_match": 0.143,
+   "short_strict": 0.143,
+   "short_char_ngram": 0.143,
+   "short_returned": 0.857
+  }
+ },
+ "luna_guidelines_v2_4000_test": {
+  "all": {
+   "n": 1000,
+   "full_match": 0.943,
+   "full_strict": 0.857,
+   "full_char_ngram": 0.989,
+   "short_match": 0.913,
+   "short_strict": 0.896,
+   "short_char_ngram": 0.974,
+   "short_returned": 0.986
+  },
+  "answerable": {
+   "n": 897,
+   "full_match": 0.961,
+   "full_strict": 0.877,
+   "full_char_ngram": 0.995,
+   "short_match": 0.918,
+   "short_strict": 0.901,
+   "short_char_ngram": 0.977,
+   "short_returned": 1.0
+  },
+  "beyond_2k": {
+   "n": 89,
+   "full_match": 0.753,
+   "full_strict": 0.629,
+   "full_char_ngram": 0.925,
+   "short_match": 0.854,
+   "short_strict": 0.831,
+   "short_char_ngram": 0.939,
+   "short_returned": 1.0
+  },
+  "no_case_name": {
+   "n": 14,
+   "full_match": 1.0,
+   "full_strict": 1.0,
+   "full_char_ngram": 1.0,
+   "short_match": 1.0,
+   "short_strict": 1.0,
+   "short_char_ngram": 1.0,
+   "short_returned": 0.0
+  },
+  "cost": {
+   "input_tokens": 4353,
+   "output_tokens": 186,
+   "dollars_per_1000": 0.53
+  }
+ }
+}

@@ -52,6 +52,29 @@ class WordOverlap(unittest.TestCase):
         self.assertEqual(score.word_overlap("Roe", "Doe"), 0.0)
 
 
+class CharNgram(unittest.TestCase):
+    def test_same_text_scores_one(self):
+        self.assertEqual(score.char_ngram("SMITH v. JONES", "Smith v Jones"), 1.0)
+
+    def test_both_empty_match_and_one_empty_does_not(self):
+        self.assertEqual(score.char_ngram("", ""), 1.0)
+        self.assertEqual(score.char_ngram("", "Smith v. Jones"), 0.0)
+
+    def test_swapped_sides_lose_credit_that_word_overlap_gives(self):
+        pred, gold = "Jones v. Smith", "Smith v. Jones"
+        self.assertEqual(score.word_overlap(pred, gold), 1.0)
+        self.assertLess(score.char_ngram(pred, gold), 0.7)
+
+    def test_one_letter_off_keeps_most_credit(self):
+        pred, gold = "Muscogee Nation v. Ciry of Tulsa", "Muscogee Nation v. City of Tulsa"
+        self.assertLess(score.word_overlap(pred, gold), 0.9)
+        self.assertGreater(score.char_ngram(pred, gold), 0.85)
+
+    def test_names_shorter_than_three_characters(self):
+        self.assertEqual(score.char_ngram("AB", "ab"), 1.0)
+        self.assertEqual(score.char_ngram("AB", "cd"), 0.0)
+
+
 class Segment(unittest.TestCase):
     def test_segments(self):
         gold = {"case_name_full": "A v. B", "flags": []}

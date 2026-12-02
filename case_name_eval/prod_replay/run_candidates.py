@@ -149,7 +149,8 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument(
         "--run", type=int, default=1,
-        help="repeat number; runs after the first add _r<N> to the output name",
+        help="repeat number; runs after the first add _r<N> to the output name "
+        "(a split other than validation adds _<split> before it)",
     )
     args = parser.parse_args()
 
@@ -172,7 +173,8 @@ def main() -> None:
             system += "\n" + CHECKS[args.prompt].read_text()
     tool = GUIDELINES_TOOL if guidelines else TOOL
     label = f"{args.model}_{args.prompt}" if guidelines else args.model
-    suffix = f"_r{args.run}" if args.run > 1 else ""
+    suffix = "" if args.split == "validation" else f"_{args.split}"
+    suffix += f"_r{args.run}" if args.run > 1 else ""
     path = OUT_DIR / f"{label}_{args.chars}{suffix}.jsonl"
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     done = set()

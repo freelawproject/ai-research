@@ -22,6 +22,10 @@ Metrics, per field:
 - word_overlap F1 between the words of the prediction and of the gold name
                (1.0 = same words, 0.0 = none shared). Partial credit for a
                name that is nearly right.
+- char_ngram   F1 between the three-character pieces of the prediction and of
+               the gold name (1.0 = same text, 0.0 = nothing shared). Unlike
+               word_overlap it sees the order of the words and gives part
+               credit for a word that is one letter off.
 - returned     the prediction is not empty.
 
 Segments:
@@ -56,16 +60,35 @@ def tokens(name: str) -> Counter:
 
 
 def word_overlap(pred: str, gold: str) -> float:
-    p, g = tokens(pred), tokens(gold)
+    return overlap_f1(tokens(pred), tokens(gold))
+
+
+NGRAM = 3
+
+
+def char_ngrams(name: str) -> Counter:
+    """Three-character pieces of a name: lowercase words joined by single spaces."""
+    text = " ".join(re.findall(r"[a-z0-9]+", (name or "").lower()))
+    if not text:
+        return Counter()
+    if len(text) < NGRAM:
+        return Counter([text])
+    return Counter(text[i : i + NGRAM] for i in range(len(text) - NGRAM + 1))
+
+
+def overlap_f1(p: Counter, g: Counter) -> float:
+    """F1 between two bags of items. Two empty bags are a perfect match."""
     if not p and not g:
         return 1.0
-    if not p or not g:
-        return 0.0
     shared = sum((p & g).values())
     if not shared:
         return 0.0
     precision, recall = shared / sum(p.values()), shared / sum(g.values())
     return 2 * precision * recall / (precision + recall)
+
+
+def char_ngram(pred: str, gold: str) -> float:
+    return overlap_f1(char_ngrams(pred), char_ngrams(gold))
 
 
 def segment(gold: dict) -> str:
@@ -80,6 +103,7 @@ def score_one(pred: str, gold: str) -> dict:
         "match": float(comparable(pred) == comparable(gold)),
         "strict": float(" ".join(pred.split()) == " ".join(gold.split())),
         "word_overlap": word_overlap(pred, gold),
+        "char_ngram": char_ngram(pred, gold),
         "returned": float(bool(pred.strip())),
     }
 
@@ -119,7 +143,7 @@ def summarize(rows: list[dict]) -> dict:
         return {"n": 0}
     out = {"n": len(rows)}
     for field in FIELDS:
-        for metric in ("match", "strict", "word_overlap", "returned"):
+        for metric in ("match", "strict", "word_overlap", "char_ngram", "returned"):
             out[f"{field}_{metric}"] = round(
                 sum(r[field][metric] for r in rows) / len(rows), 4
             )

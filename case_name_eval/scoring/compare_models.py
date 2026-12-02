@@ -61,7 +61,10 @@ def cost(name: str) -> dict | None:
         "dollars_per_1000": round(dollars, 2),
     }
 
-METRICS = (("full", "match"), ("full", "strict"), ("short", "match"), ("short", "strict"), ("short", "returned"))
+METRICS = (
+    ("full", "match"), ("full", "strict"), ("full", "char_ngram"),
+    ("short", "match"), ("short", "strict"), ("short", "char_ngram"), ("short", "returned"),
+)
 
 
 def load(name: str, split: str) -> dict[int, dict]:
